@@ -37,7 +37,7 @@ jobs:
           git diff --exit-code packages/cli/test/fixtures
       - run: npx playwright install --with-deps chromium
         working-directory: packages/app
-      - run: npx playwright test zz-diag --repeat-each=15 --retries=0 --workers=2
+      - run: npx playwright test zz-diag --repeat-each=25 --retries=0 --workers=2
         working-directory: packages/app
       - uses: actions/upload-artifact@v4
         if: failure()

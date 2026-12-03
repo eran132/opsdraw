@@ -456,7 +456,10 @@ export function Canvas({
   const onNodeClick = useCallback(
     (e: React.MouseEvent, node: ArchFlowNode) => {
       if (e.shiftKey || e.ctrlKey || e.metaKey) return;
-      if (selectedNodeIds(selectionRef.current).length > 1) onSelect({ type: 'node', id: node.id });
+      const next: Selection = { type: 'node', id: node.id };
+      if (sameSelection(next, selectionRef.current)) return;
+      selectionRef.current = next;
+      onSelect(next);
     },
     [onSelect],
   );
