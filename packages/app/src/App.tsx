@@ -93,7 +93,17 @@ export function App() {
   const [isFlowchart, setIsFlowchart] = useState(false);
   const [fileName, setFileName] = useState(t('file.untitled'));
   const [savedText, setSavedText] = useState(SAMPLE);
-  const [selection, setSelection] = useState<Selection>(null);
+  const [selection, setSelectionRaw] = useState<Selection>(null);
+  const setSelection = useCallback((s: Selection | ((p: Selection) => Selection)) => {
+    // eslint-disable-next-line no-console
+    console.log(
+      'SELSET ' +
+        JSON.stringify(typeof s === 'function' ? 'fn' : s) +
+        ' ' +
+        (new Error().stack ?? '').split('\n').slice(2, 7).join(' <- '),
+    );
+    setSelectionRaw(s);
+  }, []);
   const [fitKey, setFitKey] = useState(0);
   /** A label being edited in place on the canvas, which the inspector shows as it is typed. */
   const [labelDraft, setLabelDraft] = useState<LabelDraft | null>(null);

@@ -14,6 +14,8 @@ const EDGES = `architecture-beta
 const describe = (el: Element | null) =>
   el ? `${el.tagName}.${(el.className || '').toString().slice(0, 60)}` : 'null';
 test('DIAG focus after node click', async ({ page }) => {
+  const sel: string[] = [];
+  page.on('console', (m) => m.text().startsWith('SELSET') && sel.push(m.text()));
   await page.goto('/');
   await page.evaluate(() => {
     const w = window as any;
@@ -51,6 +53,7 @@ test('DIAG focus after node click', async ({ page }) => {
   const insp1 = await page.locator('.inspector').innerText();
   await page.keyboard.press('Escape');
   const insp2 = await page.locator('.inspector').innerText();
+  if (insp1.includes('Select a node')) console.log('SELLOG\n' + sel.join('\n'));
   console.log(
     'INSPECTOR before=' +
       JSON.stringify(insp1.slice(0, 40)) +
