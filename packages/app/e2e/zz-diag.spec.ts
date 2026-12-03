@@ -20,12 +20,12 @@ test('DIAG focus after node click', async ({ page }) => {
     w.log = [];
     const d = (el: any) =>
       el ? `${el.tagName}.${String(el.className || '').slice(0, 50)}` : 'null';
-    for (const t of ['pointerdown', 'mousedown', 'focusin', 'focusout', 'keydown', 'click'])
+    for (const t of ['mousedown', 'focusin', 'keydown', 'keyup', 'click'])
       document.addEventListener(
         t,
         (e: any) =>
           w.log.push(
-            `${t} target=${d(e.target)} prevented=${e.defaultPrevented} active=${d(document.activeElement)}${e.key ? ' key=' + e.key : ''}`,
+            `${t} target=${d(e.target)} prevented=${e.defaultPrevented} active=${d(document.activeElement)}${e.key ? ' key=' + e.key + ' meta=' + e.metaKey + ' ctrl=' + e.ctrlKey + ' shift=' + e.shiftKey + ' alt=' + e.altKey : ''}`,
           ),
         true,
       );
@@ -48,7 +48,12 @@ test('DIAG focus after node click', async ({ page }) => {
     const a = document.activeElement;
     return a ? `${a.tagName}.${a.className}` : 'null';
   });
+  const insp1 = await page.locator('.inspector').innerText();
   await page.keyboard.press('Escape');
+  const insp2 = await page.locator('.inspector').innerText();
+  console.log('INSPECTOR before=' + insp1.slice(0, 40).replace(/
+/g, '|') + ' after=' + insp2.slice(0, 40).replace(/
+/g, '|'));
   await page.waitForTimeout(500);
   const field = await page.locator('.react-flow__node.selected').count();
   const active2 = await page.evaluate(() => {
