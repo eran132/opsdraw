@@ -42,8 +42,8 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.146",
-    "elkjs": "^0.12.0",
+    "@iconify-json/lucide": "^1.2.162",
+    "elkjs": "^0.12.2",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
