@@ -51,9 +51,12 @@ test('DIAG focus after node click', async ({ page }) => {
   const insp1 = await page.locator('.inspector').innerText();
   await page.keyboard.press('Escape');
   const insp2 = await page.locator('.inspector').innerText();
-  console.log('INSPECTOR before=' + insp1.slice(0, 40).replace(/
-/g, '|') + ' after=' + insp2.slice(0, 40).replace(/
-/g, '|'));
+  console.log(
+    'INSPECTOR before=' +
+      JSON.stringify(insp1.slice(0, 40)) +
+      ' after=' +
+      JSON.stringify(insp2.slice(0, 40)),
+  );
   await page.waitForTimeout(500);
   const field = await page.locator('.react-flow__node.selected').count();
   const active2 = await page.evaluate(() => {
