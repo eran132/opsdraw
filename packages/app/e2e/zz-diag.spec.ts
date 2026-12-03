@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { test, expect } from '@playwright/test';
 test.use({ viewport: { width: 1600, height: 900 } });
 const EDGES = `architecture-beta
@@ -23,21 +24,41 @@ test('DIAG focus after node click', async ({ page }) => {
   await page.evaluate(() => {
     const w = window as any;
     w.log = [];
-    const d = (el: any) => (el ? `${el.tagName}.${String(el.className || '').slice(0, 50)}` : 'null');
+    const d = (el: any) =>
+      el ? `${el.tagName}.${String(el.className || '').slice(0, 50)}` : 'null';
     for (const t of ['pointerdown', 'mousedown', 'focusin', 'focusout', 'keydown', 'click'])
-      document.addEventListener(t, (e: any) => w.log.push(`${t} target=${d(e.target)} prevented=${e.defaultPrevented} active=${d(document.activeElement)}${e.key ? ' key=' + e.key : ''}`), true);
+      document.addEventListener(
+        t,
+        (e: any) =>
+          w.log.push(
+            `${t} target=${d(e.target)} prevented=${e.defaultPrevented} active=${d(document.activeElement)}${e.key ? ' key=' + e.key : ''}`,
+          ),
+        true,
+      );
     for (const t of ['mousedown', 'keydown'])
-      window.addEventListener(t, (e: any) => w.log.push(`${t}-bubble-end prevented=${e.defaultPrevented} active=${d(document.activeElement)}`));
+      window.addEventListener(t, (e: any) =>
+        w.log.push(
+          `${t}-bubble-end prevented=${e.defaultPrevented} active=${d(document.activeElement)}`,
+        ),
+      );
   });
   const node = page.locator('.react-flow__node').filter({ hasText: 'Beta' });
   await node.click();
   await expect(node).toHaveClass(/selected/);
-  const active1 = await page.evaluate(() => { const a = document.activeElement; return a ? `${a.tagName}.${a.className}` : 'null'; });
+  const active1 = await page.evaluate(() => {
+    const a = document.activeElement;
+    return a ? `${a.tagName}.${a.className}` : 'null';
+  });
   await page.keyboard.press('F2');
   await page.waitForTimeout(500);
   const field = await page.locator('.react-flow .label-input').count();
-  const active2 = await page.evaluate(() => { const a = document.activeElement; return a ? `${a.tagName}.${a.className}` : 'null'; });
+  const active2 = await page.evaluate(() => {
+    const a = document.activeElement;
+    return a ? `${a.tagName}.${a.className}` : 'null';
+  });
   const log = await page.evaluate(() => (window as any).log.join('\n'));
-  console.log(`DIAG platform=${process.platform}\nafter click active=${active1}\nfield=${field} after F2 active=${active2}\n${log}`);
+  console.log(
+    `DIAG platform=${process.platform}\nafter click active=${active1}\nfield=${field} after F2 active=${active2}\n${log}`,
+  );
   void describe;
 });
