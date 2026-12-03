@@ -15,12 +15,6 @@ const describe = (el: Element | null) =>
   el ? `${el.tagName}.${(el.className || '').toString().slice(0, 60)}` : 'null';
 test('DIAG focus after node click', async ({ page }) => {
   await page.goto('/');
-  await page.locator('.cm-content').click();
-  await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.press('Delete');
-  await page.keyboard.insertText(EDGES);
-  await expect(page.locator('.react-flow__edge')).toHaveCount(2);
-  await page.waitForTimeout(2000);
   await page.evaluate(() => {
     const w = window as any;
     w.log = [];
@@ -42,6 +36,11 @@ test('DIAG focus after node click', async ({ page }) => {
         ),
       );
   });
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Delete');
+  await page.keyboard.insertText(EDGES);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(2);
   const node = page.locator('.react-flow__node').filter({ hasText: 'Beta' });
   await node.click();
   await expect(node).toHaveClass(/selected/);
@@ -49,9 +48,9 @@ test('DIAG focus after node click', async ({ page }) => {
     const a = document.activeElement;
     return a ? `${a.tagName}.${a.className}` : 'null';
   });
-  await page.keyboard.press('F2');
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(500);
-  const field = await page.locator('.react-flow .label-input').count();
+  const field = await page.locator('.react-flow__node.selected').count();
   const active2 = await page.evaluate(() => {
     const a = document.activeElement;
     return a ? `${a.tagName}.${a.className}` : 'null';
