@@ -317,6 +317,55 @@ test.describe('export', () => {
     }
   });
 
+  test('isometric SVG and PNG exports embed the source and reopen as the same diagram', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    const original = await page.evaluate(() =>
+      [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n'),
+    );
+
+    const svg = await readDownload(page, 'Isometric SVG');
+    expect(svg.name).toBe('untitled-iso.svg');
+    const svgText = svg.bytes.toString('utf8');
+    expect(svgText).toMatch(/^<svg/);
+    expect(svgText).toContain('<metadata id="opsdraw-source"');
+    expect(svgText).toContain('%% @pos api');
+    expect(svgText).toContain('class="block"');
+    expect(svgText).toContain('>Load balancer</text>');
+    const parseError = await page.evaluate(
+      (t) =>
+        new DOMParser().parseFromString(t, 'image/svg+xml').querySelector('parsererror')
+          ?.textContent ?? null,
+      svgText,
+    );
+    expect(parseError).toBeNull();
+
+    const png = await readDownload(page, 'Isometric PNG');
+    expect(png.name).toBe('untitled-iso.png');
+    expect(png.bytes.includes(Buffer.from('opsdraw-source'))).toBe(true);
+
+    for (const f of [
+      { name: 'iso.svg', mimeType: 'image/svg+xml', buffer: svg.bytes },
+      { name: 'iso.png', mimeType: 'image/png', buffer: png.bytes },
+    ]) {
+      await setEditorText(page, 'architecture-beta\n');
+      page.once('dialog', (d) => void d.accept());
+      const chooser = page.waitForEvent('filechooser');
+      await menuAction(page, 'File', 'Open…');
+      await (await chooser).setFiles(f);
+      await expect(page.locator('.react-flow__node')).toHaveCount(9);
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n'),
+          ),
+        )
+        .toBe(original);
+    }
+  });
+
   test('images without an embedded diagram are refused politely', async ({ page }) => {
     await page.goto('/');
     const chooser = page.waitForEvent('filechooser');

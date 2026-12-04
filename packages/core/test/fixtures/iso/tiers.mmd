@@ -1,0 +1,28 @@
+---
+title: Tiers
+---
+architecture-beta
+  group apps(server)[App tier]
+  group data(database)[Data tier]
+
+  service web(server)[Web] in apps
+  service worker(server)[Worker] in apps
+  service db(database)[Postgres] in data
+  service cache(disk)[Cache] in data
+  service cdn(cloud)[CDN]
+
+  cdn:R --> L:web
+  web:B --> T:db
+  worker:B --> T:cache
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos apps 160 0 280 160
+  %% @pos data 160 220 280 160
+  %% @pos web 24 48
+  %% @pos worker 152 48
+  %% @pos db 24 48
+  %% @pos cache 152 48
+  %% @pos cdn 0 40
+  %% @style data fill=orange stroke=orange
+  %% @z apps 1
+  %% @z cdn 2

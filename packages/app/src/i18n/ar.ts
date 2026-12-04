@@ -10,6 +10,8 @@ const ar: Messages = {
     importIac: 'استيراد البنية التحتية…',
     exportSvg: 'تصدير SVG',
     exportPng: 'تصدير PNG',
+    exportIsoSvg: 'SVG متساوي القياس',
+    exportIsoPng: 'PNG متساوي القياس',
     layoutRight: 'تخطيط تلقائي →',
     layoutDown: 'تخطيط تلقائي ↓',
     iconPacks: 'حزم الأيقونات…',
