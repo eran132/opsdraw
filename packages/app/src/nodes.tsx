@@ -1,9 +1,9 @@
 import { createContext, memo, useContext } from 'react';
 import type { CSSProperties } from 'react';
-import { Handle, NodeResizer, Position, type Node, type NodeProps } from '@xyflow/react';
+import { Handle, NodeResizer, Position, useStore, type Node, type NodeProps } from '@xyflow/react';
 import { cssColor, type NodeStyle } from '@opsdraw/core';
 import { useTranslation } from 'react-i18next';
-import { Icon } from './Icon';
+import { Icon, UiIcon } from './Icon';
 import { LabelInput, useEditing } from './LabelEditor';
 
 export interface NodeData extends Record<string, unknown> {
@@ -36,6 +36,35 @@ interface CanvasActions {
 }
 
 export const CanvasActionsContext = createContext<CanvasActions>({ resizeGroup: () => {} });
+
+/** Warnings per node id (see problems.ts), drawn as a corner badge on the node. */
+export const NodeProblemsContext = createContext<ReadonlyMap<string, readonly string[]>>(new Map());
+
+/**
+ * A small amber badge in the node's corner with the warnings as its tooltip (D27). It is
+ * positioned out of the flow, so React Flow measures the node as if it were not there, and
+ * clicks on it select or drag the node like any other part of it.
+ */
+function ProblemBadge({ id }: { id: string }) {
+  const messages = useContext(NodeProblemsContext).get(id);
+  return messages?.length ? <ProblemBadgeIcon text={messages.join('\n')} /> : null;
+}
+
+function ProblemBadgeIcon({ text }: { text: string }) {
+  // The tooltip is drawn inside the zoomed canvas; it is sized against the zoom to stay readable.
+  const zoom = useStore((s) => s.transform[2]);
+  return (
+    <span
+      className="node-problem"
+      role="img"
+      aria-label={text}
+      data-tooltip={text}
+      style={{ '--zoom': zoom } as CSSProperties}
+    >
+      <UiIcon name="triangle-alert" size={12} />
+    </span>
+  );
+}
 
 const SIDES = [
   ['T', Position.Top],
@@ -75,6 +104,7 @@ export const ServiceNode = memo(function ServiceNode({
           {data.label}
         </div>
       )}
+      <ProblemBadge id={id} />
       <Handles />
     </div>
   );
@@ -100,14 +130,16 @@ export const GroupNode = memo(function GroupNode({ id, data, selected }: NodePro
           <span>{data.label}</span>
         )}
       </div>
+      <ProblemBadge id={id} />
       <Handles />
     </div>
   );
 });
 
-export const JunctionNode = memo(function JunctionNode({ selected }: NodeProps<ArchFlowNode>) {
+export const JunctionNode = memo(function JunctionNode({ id, selected }: NodeProps<ArchFlowNode>) {
   return (
     <div className={`arch-junction${selected ? ' selected' : ''}`}>
+      <ProblemBadge id={id} />
       <Handles />
     </div>
   );

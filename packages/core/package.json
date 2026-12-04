@@ -6,7 +6,9 @@
   "type": "module",
   "main": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./icons": "./src/icons.ts",
+    "./lint": "./src/lint.ts"
   },
   "scripts": {
     "test": "vitest run"
