@@ -1,9 +1,11 @@
 import {
   descendantsOf,
+  mapSourceLines,
   type ArchEdge,
   type ArchNode,
   type Diagram,
   type PaletteName,
+  type SourceItem,
 } from '@opsdraw/core';
 
 /**
@@ -95,23 +97,14 @@ export const reverseEdge = (d: Diagram, index: number): Diagram =>
     return out;
   });
 
-export type SourceTarget = { type: 'node'; id: string } | { type: 'edge'; index: number };
-
-const EDGE_LINE = /^[A-Za-z_][\w-]*(\{group\})?:[TBLR]\s*<?-/;
+export type SourceTarget = SourceItem;
 
 /**
  * The 1-based line of the text that declares a node, or the connection at `index` (connections
  * are numbered in the order the text lists them), or null when it is not there.
  */
 export function sourceLine(text: string, target: SourceTarget): number | null {
-  const lines = text.split(/\r?\n/);
-  let edges = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!.trim();
-    if (target.type === 'node') {
-      const m = /^(?:group|service|junction)\s+([A-Za-z_][\w-]*)/.exec(line);
-      if (m?.[1] === target.id) return i + 1;
-    } else if (EDGE_LINE.test(line) && edges++ === target.index) return i + 1;
-  }
-  return null;
+  const map = mapSourceLines(text);
+  const lines = target.type === 'node' ? map.nodes.get(target.id) : map.edges[target.index];
+  return lines?.line ?? null;
 }

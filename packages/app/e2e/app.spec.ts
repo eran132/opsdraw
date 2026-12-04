@@ -3168,6 +3168,113 @@ test.describe('context menu', () => {
   });
 });
 
+test.describe('selection is linked between the editor and the canvas', () => {
+  test.use({ viewport: { width: 1600, height: 900 } });
+  const LINKED = `architecture-beta
+  group vpc(cloud)[VPC]
+  service web(server)[Web] in vpc
+  service db(database)[Orders DB] in vpc
+  service far(server)[Far away]
+
+  web:R --> L:db
+  %% @pos vpc 40 40 480 240
+  %% @pos web 40 80
+  %% @pos db 280 80
+  %% @pos far 3000 2400
+  %% @style web fill=blue
+`;
+  const line = (page: Page, text: string) =>
+    page.locator('.cm-line').filter({ hasText: text }).first();
+  const viewport = (page: Page) =>
+    page.locator('.react-flow__viewport').evaluate((el) => (el as HTMLElement).style.transform);
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+    await setEditorText(page, LINKED);
+    await expect(page.locator('.react-flow__node')).toHaveCount(4);
+    await canvasSettled(page);
+  });
+
+  test('selecting a node marks its line and dims its directives, without taking the focus', async ({
+    page,
+  }) => {
+    await selectNode(page, 'Web');
+    const marked = page.locator('.cm-line.cm-sync-selected');
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveText('  service web(server)[Web] in vpc');
+    const dimmed = page.locator('.cm-line.cm-sync-directive');
+    await expect(dimmed).toHaveText(['  %% @pos web 40 80', '  %% @style web fill=blue']);
+    // Told apart by a bar at the line start, not by color alone.
+    await expect(marked).toHaveCSS('border-left-style', 'solid');
+    await expect(dimmed.first()).toHaveCSS('border-left-style', 'dashed');
+    await expect(page.locator('.cm-content')).not.toBeFocused();
+
+    // Every node of a multi-selection is marked.
+    await canvasNode(page, 'Orders DB').click({ modifiers: ['Shift'] });
+    await expect(marked).toHaveCount(2);
+    await expect(dimmed).toHaveCount(3);
+
+    // A connection marks its line; clearing the selection clears the marks.
+    await page.keyboard.press('Escape');
+    await expect(marked).toHaveCount(0);
+    await expect(dimmed).toHaveCount(0);
+  });
+
+  test('the cursor on a connection or a directive line selects it on the canvas', async ({
+    page,
+  }) => {
+    await line(page, 'web:R --> L:db').click();
+    await expect(inspectorHeading(page)).toHaveText('Connection');
+    await expect(page.locator('.react-flow__edge.selected')).toHaveCount(1);
+    await expect(page.locator('.cm-line.cm-sync-selected')).toHaveText('  web:R --> L:db');
+    // The cursor stays in the editor.
+    await expect(page.locator('.cm-content')).toBeFocused();
+
+    await line(page, '%% @pos db').click();
+    await expect(canvasNode(page, 'Orders DB')).toHaveClass(/selected/);
+    await expect(page.locator('.inspector').getByLabel('Label', { exact: true })).toHaveValue(
+      'Orders DB',
+    );
+
+    // A line without an item leaves the selection alone.
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.waitForTimeout(400);
+    await expect(canvasNode(page, 'Orders DB')).toHaveClass(/selected/);
+  });
+
+  test('the canvas pans to an item off-screen, and only then', async ({ page }) => {
+    const before = await viewport(page);
+    await line(page, 'service db(').click();
+    await expect(canvasNode(page, 'Orders DB')).toHaveClass(/selected/);
+    await page.waitForTimeout(300);
+    expect(await viewport(page)).toBe(before);
+
+    await expect(canvasNode(page, 'Far away')).not.toBeInViewport();
+    await line(page, 'service far(').click();
+    await expect(canvasNode(page, 'Far away')).toHaveClass(/selected/);
+    await expect(canvasNode(page, 'Far away')).toBeInViewport();
+    expect(await viewport(page)).not.toBe(before);
+  });
+
+  test('typing in the editor does not change the canvas selection', async ({ page }) => {
+    await selectNode(page, 'Web');
+    // An empty line: the selection stays.
+    await page.locator('.cm-line').nth(5).click();
+    await page.keyboard.type('  service extra(server)[Extra]', { delay: 20 });
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('  extra:R --> L:web', { delay: 20 });
+    await expect(page.locator('.react-flow__node')).toHaveCount(5);
+    await page.waitForTimeout(500);
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(1);
+    await expect(canvasNode(page, 'Web')).toHaveClass(/selected/);
+    await expect(page.locator('.react-flow__edge.selected')).toHaveCount(0);
+    // The marks follow the text as it moves.
+    await expect(page.locator('.cm-line.cm-sync-selected')).toHaveText(
+      '  service web(server)[Web] in vpc',
+    );
+  });
+});
+
 test.describe('empty canvas and templates', () => {
   const card = (page: Page) => page.locator('.empty-card');
   const picker = (page: Page) => page.getByRole('dialog', { name: 'Start from a template' });

@@ -11,6 +11,7 @@ import {
   emptyDiagram,
   importIac,
   makeId,
+  mapSourceLines,
   parseMermaid,
   renderDiagramSvg,
   renderIsometricSvg,
@@ -30,6 +31,7 @@ import {
   type PaletteItem,
   type RevealTarget,
   type Selection,
+  sameSelection,
 } from './Canvas';
 import { FindBox } from './Find';
 import type { FindHit } from './findMatch';
@@ -92,6 +94,7 @@ import {
 } from './drafts';
 import { SAMPLE } from './sample';
 import { sourceLine } from './edits';
+import { NO_LINES, selectionLines } from './editorSync';
 
 type Handle = OpenedFile['handle'];
 
@@ -761,6 +764,45 @@ export function App() {
       if (editorView.current) selectLine(editorView.current, line);
     });
   };
+  // Selection is linked both ways between the editor and the canvas (D22).
+  // The lines are looked up again when the selection changes or the text is parsed, not on every
+  // key: while typing, the editor carries its marks along with the text.
+  const linesOfSelection = useMemo(
+    () =>
+      selection && !isFlowchart
+        ? selectionLines(mapSourceLines(textRef.current), selection)
+        : NO_LINES,
+    // `diagram` and `errors` change on each parse, when `textRef` holds the parsed text.
+    [selection, isFlowchart, diagram, errors],
+  );
+  const selectionKey = useMemo(() => JSON.stringify(selection), [selection]);
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  /** Pans the canvas to an item when it is out of view; set by the canvas. */
+  const ensureVisible = useRef<((s: Selection) => void) | null>(null);
+  /** The cursor rests on a line: its item is selected as a click on the canvas would. */
+  const onCursorLine = useCallback(
+    (line: number) => {
+      const d = flushParse() ?? diagramRef.current;
+      const map = mapSourceLines(textRef.current);
+      const item = map.at.get(line);
+      // A line without an item leaves the selection alone.
+      if (!item) return;
+      let next: Selection;
+      if (item.type === 'node') {
+        if (!d.nodes.some((n) => n.id === item.id)) return;
+        next = { type: 'node', id: item.id };
+      } else {
+        // While the text does not parse, the canvas shows older connections; their numbers differ.
+        if (map.edges.length !== d.edges.length) return;
+        next = { type: 'edge', index: item.index };
+      }
+      if (!sameSelection(next, selectionRef.current)) setSelection(next);
+      // Once the canvas has drawn it.
+      requestAnimationFrame(() => ensureVisible.current?.(next));
+    },
+    [flushParse],
+  );
 
   /** What the canvas context menu does outside the canvas. */
   const menuActions: CanvasMenuActions = {
@@ -1198,6 +1240,9 @@ export function App() {
               isFlowchart={isFlowchart}
               onConvert={() => void doConvert()}
               viewRef={editorView}
+              selectionLines={linesOfSelection}
+              selectionKey={selectionKey}
+              onCursorLine={onCursorLine}
             />
           }
           stage={
@@ -1244,6 +1289,7 @@ export function App() {
                       active={view === 'canvas'}
                       menuActions={menuActions}
                       readOnly={stale}
+                      ensureVisibleRef={ensureVisible}
                       revealRef={reveal}
                     />
                   </NodeProblemsContext.Provider>

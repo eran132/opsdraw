@@ -178,6 +178,8 @@ On macOS, use Cmd instead of Ctrl. Canvas shortcuts apply while the canvas has f
 
 Drag the dividers between the panels to resize them, or double-click one to collapse its panel; **View** in the app bar shows or hides each panel, puts the code editor beside or above the canvas, and resets the layout. Windows from 1100 to 1499 px wide start with the code editor above the canvas; once you change the layout it is remembered. In windows narrower than 1100 px the properties panel opens while something is selected.
 
+Selection is linked between the code and the canvas: selecting a node marks its `service` or `group` line in the code editor with a bar and dims its `%% @pos`, `@style` and `@route` lines, and putting the cursor on a line selects that node or connection on the canvas, panning only when it is out of view. **Reveal in code** in the context menu jumps to the line.
+
 Click a palette tile with nothing selected to add it in the middle of the view, or drag it to a spot; with a node selected, a click changes its icon. Delete, paste, auto layout and import show a message with **Undo** in the status bar. **Help** links to these shortcuts, the documentation and the issue tracker.
 
 Moving nodes (dragging, aligning, nudging) re-picks the attachment sides of their edges, so two nodes lined up get a straight edge.
