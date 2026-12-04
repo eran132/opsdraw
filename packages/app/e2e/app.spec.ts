@@ -1009,7 +1009,7 @@ test.describe('app bar, command palette and theme', () => {
     await expect(items.nth(0)).toBeFocused();
     // A letter jumps to the next item starting with it.
     await page.keyboard.press('s');
-    await expect(items.nth(2)).toBeFocused();
+    await expect(items.nth(3)).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(fileMenu).toBeHidden();
     await expect(file).toBeFocused();
@@ -2490,7 +2490,7 @@ test.describe('saving by download', () => {
         void d.dismiss();
       }),
     );
-    await menuAction(page, 'File', 'New');
+    await menuAction(page, 'File', /^New$/);
     expect(await asked).toMatch(
       /^Discard unsaved changes to untitled\.mmd\? The oldest is from \d+ seconds? ago\.$/,
     );
@@ -2938,9 +2938,10 @@ test.describe('empty canvas and templates', () => {
   ];
 
   test.beforeEach(async ({ page }) => {
-    // The <input type=file> path, so Playwright can choose files.
+    // The <input type=file> path and downloads, so Playwright can choose and save files.
     await page.addInitScript(() => {
       delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+      delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
     });
   });
 
@@ -2948,7 +2949,7 @@ test.describe('empty canvas and templates', () => {
     await page.goto('/');
     await expect(page.locator('.react-flow__node')).toHaveCount(9);
     await expect(card(page)).toHaveCount(0);
-    await menuAction(page, 'File', 'New');
+    await menuAction(page, 'File', /^New$/);
     await expect(card(page)).toBeVisible();
     await expect(card(page)).toContainText('This diagram is empty');
     await expect(card(page)).toContainText('Drag an icon from the palette or press Ctrl+K');
@@ -2971,7 +2972,7 @@ test.describe('empty canvas and templates', () => {
 
   test('the card does not show over the Mermaid preview', async ({ page }) => {
     await page.goto('/');
-    await menuAction(page, 'File', 'New');
+    await menuAction(page, 'File', /^New$/);
     await expect(card(page)).toBeVisible();
     await page.getByRole('tab', { name: 'Mermaid preview' }).click();
     await expect(card(page)).toHaveCount(0);
@@ -2981,7 +2982,7 @@ test.describe('empty canvas and templates', () => {
 
   test('Open a .mmd file on the card opens a file', async ({ page }) => {
     await page.goto('/');
-    await menuAction(page, 'File', 'New');
+    await menuAction(page, 'File', /^New$/);
     const chooser = page.waitForEvent('filechooser');
     await card(page).getByRole('button', { name: 'Open a .mmd file' }).click();
     await (
@@ -2994,7 +2995,7 @@ test.describe('empty canvas and templates', () => {
 
   test('Import infrastructure… on the card imports straight away', async ({ page }) => {
     await page.goto('/');
-    await menuAction(page, 'File', 'New');
+    await menuAction(page, 'File', /^New$/);
     const chooser = page.waitForEvent('filechooser');
     await card(page).getByRole('button', { name: 'Import infrastructure…' }).click();
     await (await chooser).setFiles(TERRAFORM);
@@ -3007,7 +3008,7 @@ test.describe('empty canvas and templates', () => {
     page,
   }) => {
     await page.goto('/');
-    await menuAction(page, 'File', 'New');
+    await menuAction(page, 'File', /^New$/);
     await card(page).getByRole('button', { name: 'Start from a template' }).click();
     const dialog = picker(page);
     await expect(dialog).toBeVisible();
@@ -3102,17 +3103,16 @@ test.describe('empty canvas and templates', () => {
       await open
     ).setFiles({ name: 'plain.mmd', mimeType: 'text/plain', buffer: Buffer.from(SIMPLE) });
     await expect(page.locator('.file-name')).toHaveText('plain.mmd');
-    // No unsaved changes: no question.
-    let asked = false;
-    page.on('dialog', (d) => {
-      asked = true;
-      void d.dismiss();
-    });
+    // The file had no positions, so the layout it got counts as a change: confirm discarding it.
+    page.once('dialog', (d) => void d.accept());
     await menuAction(page, 'File', 'New from template…');
     await picker(page).locator('.template-card', { hasText: 'Event-driven' }).click();
     await expect(canvasNode(page, 'Orders queue')).toBeVisible();
     await expect(page.locator('.file-name')).toHaveText('untitled.mmd');
-    expect(asked).toBe(false);
+    // Save has no file to write to any more: it downloads (or asks where to save).
+    const download = page.waitForEvent('download');
+    await page.keyboard.press('ControlOrMeta+S');
+    expect((await download).suggestedFilename()).toBe('untitled.mmd');
   });
 
   test('the card and the picker follow right-to-left layouts', async ({ page }) => {
