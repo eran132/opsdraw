@@ -94,6 +94,8 @@ import {
 } from './drafts';
 import { SAMPLE } from './sample';
 import { sourceLine } from './edits';
+import { ConnectDialog } from './ConnectDialog';
+import { connectNodes, connectSourceBlock } from './connect';
 import { NO_LINES, selectionLines } from './editorSync';
 
 type Handle = OpenedFile['handle'];
@@ -143,6 +145,8 @@ export function App() {
   const [draftKept, setDraftKept] = useState(false);
   const [legend, setLegend] = useState(false);
   const [commandsOpen, setCommandsOpen] = useState(false);
+  /** The node "Connect to…" is open for (D17). */
+  const [connectFrom, setConnectFrom] = useState<string | null>(null);
   /** The auto layout that is running, if one is: its direction and how many nodes it places. */
   const [layingOut, setLayingOut] = useState<{
     direction: LayoutDirection;
@@ -315,6 +319,14 @@ export function App() {
     if (broken.current) flash(t('problems.readOnly'));
     return broken.current;
   }, [flash, flushParse, t]);
+
+  /** Opens "Connect to…" for a node, unless the canvas is read-only (D24). */
+  const openConnect = useCallback(
+    (id: string) => {
+      if (!readOnlyNow()) setConnectFrom(id);
+    },
+    [readOnlyNow],
+  );
 
   const editDiagram = useCallback(
     (d: Diagram, action?: CanvasAction) => {
@@ -852,6 +864,7 @@ export function App() {
         view.focus();
       });
     },
+    connect: openConnect,
     changeIcon() {
       showPane('inspector');
       requestAnimationFrame(() => {
@@ -995,6 +1008,18 @@ export function App() {
       keywords: 'legend',
       run: () => setLegend(!legend),
     },
+    ...(selection?.type === 'node' && !connectSourceBlock(diagram, selection.id)
+      ? [
+          {
+            id: 'connect',
+            label: t('keyboard.connectTo'),
+            group: actions,
+            icon: 'cable',
+            keywords: 'connect link edge connection',
+            run: () => openConnect(selection.id),
+          },
+        ]
+      : []),
     {
       id: 'layout-right',
       label: t('toolbar.layoutRight'),
@@ -1363,6 +1388,7 @@ export function App() {
                   onChange={editDiagram}
                   onSelect={setSelection}
                   labelDraft={labelDraft}
+                  onConnect={openConnect}
                 />
               </fieldset>
             </>
@@ -1401,6 +1427,19 @@ export function App() {
           onClose={() => setCommandsOpen(false)}
           commands={commands}
           extra={paletteExtra}
+        />
+      )}
+      {connectFrom && (
+        <ConnectDialog
+          diagram={diagram}
+          from={connectFrom}
+          onClose={() => setConnectFrom(null)}
+          onPick={(to) => {
+            const out = connectNodes(diagramRef.current, connectFrom, to);
+            if (!out) return;
+            editDiagram(out.diagram);
+            setSelection({ type: 'edge', index: out.index });
+          }}
         />
       )}
     </div>

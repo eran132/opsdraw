@@ -153,6 +153,10 @@ On macOS, use Cmd instead of Ctrl. Canvas shortcuts apply while the canvas has f
 | Ctrl+C / Ctrl+X                | Copy / cut the selection to the clipboard, as Mermaid text you can also paste into an editor |
 | Ctrl+V                         | Paste at the pointer (into the group under it); pastes Mermaid copied from anywhere          |
 | Delete / Backspace             | Delete the selection (the status bar offers Undo for a few seconds)                          |
+| Tab / Shift+Tab                | Move keyboard focus through the nodes in reading order, then the connections                 |
+| Enter / Space                  | Select the focused node or connection; Enter on a selected one edits its label               |
+| Shift+Space                    | Add the focused node to the selection or take it out                                         |
+| Alt+arrow keys                 | Focus the nearest node in that direction (the selection follows a selected node)             |
 | Arrow keys                     | Nudge the selection by 8 px                                                                  |
 | Shift+arrow keys               | Nudge by 1 px                                                                                |
 | Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) | Undo / redo a canvas edit                                                                    |
@@ -167,6 +171,7 @@ On macOS, use Cmd instead of Ctrl. Canvas shortcuts apply while the canvas has f
 | Double-click / F2 / Enter      | Edit the label of a node, group or connection in place (Enter commits, Esc cancels)          |
 | Esc                            | Cancel the connection being drawn or the label edit, then clear the selection                |
 | Right-click / Shift+F10 / Menu | Context menu of a node, selection, connection or the empty canvas                            |
+| Connect to…                    | In the context menu, the properties panel or Ctrl+K: connect the selected node to another    |
 | Shift+1 / Shift+2 / Shift+0    | Fit the diagram / fit the selection / zoom to 100%                                           |
 | Ctrl+F                         | Find a node, group or connection by id or label (in the code editor: its own search)         |
 | Ctrl+K                         | Command palette; type a node or group label to go to it                                      |

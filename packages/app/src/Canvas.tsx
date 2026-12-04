@@ -53,6 +53,17 @@ import {
   setArrow,
   type SourceTarget,
 } from './edits';
+import { useIconTitle } from './Palette';
+import { edgeName, nodeName, selectionMessage } from './a11y';
+import { connectSourceBlock } from './connect';
+import {
+  ALT_ARROWS,
+  nearestInDirection,
+  stepItem,
+  tabOrder,
+  type Box,
+  type CanvasItem,
+} from './keyboard';
 
 export type Selection =
   | { type: 'node'; id: string }
@@ -132,6 +143,8 @@ export interface CanvasMenuActions {
   reveal(target: SourceTarget): void;
   /** Takes the user to the icon field of the (selected) node. */
   changeIcon(id: string): void;
+  /** Opens "Connect to…" for a node: the list of nodes to connect it to. */
+  connect(id: string): void;
 }
 
 /** What a context menu is for: nodes, a connection, or the empty canvas at a point. */
@@ -175,7 +188,15 @@ function depthOf(d: Diagram, n: ArchNode, byId?: Map<string, ArchNode>): number 
   return depth;
 }
 
-function toFlowNodes(d: Diagram, selected: ReadonlySet<string>): ArchFlowNode[] {
+/** Accessible names and role descriptions for the canvas items (D36). */
+interface ItemNames {
+  node(id: string): string;
+  edge(index: number): string;
+  roleNode: string;
+  roleEdge: string;
+}
+
+function toFlowNodes(d: Diagram, selected: ReadonlySet<string>, names?: ItemNames): ArchFlowNode[] {
   const fallbackIndex = new Map<string | undefined, number>();
   const byId = new Map(d.nodes.map((n) => [n.id, n]));
   const depth = new Map(d.nodes.map((n) => [n.id, depthOf(d, n, byId)]));
@@ -196,6 +217,10 @@ function toFlowNodes(d: Diagram, selected: ReadonlySet<string>): ArchFlowNode[] 
       data: { label: n.label ?? n.id, icon: n.icon, style: n.style },
       selected: selected.has(n.id),
     };
+    if (names) {
+      node.ariaLabel = names.node(n.id);
+      node.domAttributes = { 'aria-roledescription': names.roleNode };
+    }
     if (n.parent && byId.has(n.parent)) node.parentId = n.parent;
     if (n.kind === 'group') {
       node.width = l.w ?? GROUP_DEFAULT.w;
@@ -206,9 +231,13 @@ function toFlowNodes(d: Diagram, selected: ReadonlySet<string>): ArchFlowNode[] 
   });
 }
 
-function toFlowEdges(d: Diagram, selectedIndex: number | null): Edge[] {
+function toFlowEdges(d: Diagram, selectedIndex: number | null, names?: ItemNames): Edge[] {
   return d.edges.map((e, i) => ({
     id: `e${i}`,
+    ...(names && {
+      ariaLabel: names.edge(i),
+      domAttributes: { 'aria-roledescription': names.roleEdge },
+    }),
     source: e.from,
     target: e.to,
     sourceHandle: e.fromSide,
@@ -222,6 +251,32 @@ function toFlowEdges(d: Diagram, selectedIndex: number | null): Edge[] {
     markerEnd: e.arrowEnd ? { type: MarkerType.ArrowClosed, width: 18, height: 18 } : undefined,
     markerStart: e.arrowStart ? { type: MarkerType.ArrowClosed, width: 18, height: 18 } : undefined,
   }));
+}
+
+const TABBABLE =
+  'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"], [contenteditable=""]';
+
+/**
+ * The element Tab reaches after (`step` 1) or before (-1) the canvas's nodes and connections, in
+ * page order: the canvas controls, or whatever follows or precedes the canvas.
+ */
+function tabbableBeyond(canvas: HTMLElement, step: 1 | -1): HTMLElement | null {
+  const items = canvas.querySelector('.react-flow__viewport');
+  if (!items) return null;
+  const candidates = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter(
+    (el) =>
+      el.tabIndex >= 0 &&
+      !(el as HTMLButtonElement).disabled &&
+      !items.contains(el) &&
+      !el.contains(items) &&
+      !el.closest('[inert]') &&
+      el.getClientRects().length > 0,
+  );
+  const after = (el: Element) =>
+    !!(items.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+  return step > 0
+    ? (candidates.find(after) ?? null)
+    : (candidates.reverse().find((el) => !after(el)) ?? null);
 }
 
 /** The parts of a keyboard event the canvas uses; satisfied by React and DOM events alike. */
@@ -257,10 +312,20 @@ export function Canvas({
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
   const selectedEdge = selection?.type === 'edge' ? selection.index : null;
-  const [nodes, setNodes] = useState<ArchFlowNode[]>(() =>
-    toFlowNodes(diagram, new Set(selectedNodeIds(selection))),
+  const iconTitle = useIconTitle();
+  const names = useMemo(
+    (): ItemNames => ({
+      node: (id) => nodeName(diagram, id, t, iconTitle),
+      edge: (index) => edgeName(diagram, index, t),
+      roleNode: t('keyboard.roleNode'),
+      roleEdge: t('keyboard.roleEdge'),
+    }),
+    [diagram, iconTitle, t],
   );
-  const [edges, setEdges] = useState<Edge[]>(() => toFlowEdges(diagram, selectedEdge));
+  const [nodes, setNodes] = useState<ArchFlowNode[]>(() =>
+    toFlowNodes(diagram, new Set(selectedNodeIds(selection)), names),
+  );
+  const [edges, setEdges] = useState<Edge[]>(() => toFlowEdges(diagram, selectedEdge, names));
   const diagramRef = useRef(diagram);
   diagramRef.current = diagram;
   const nodesRef = useRef(nodes);
@@ -272,7 +337,7 @@ export function Canvas({
   readOnlyRef.current = readOnly;
 
   useEffect(() => {
-    const next = toFlowNodes(diagram, new Set(selectedKey ? selectedKey.split('\n') : []));
+    const next = toFlowNodes(diagram, new Set(selectedKey ? selectedKey.split('\n') : []), names);
     // Keep each node's measured size: React Flow hides a node it has no size for until it is
     // measured again, which flickers and takes the focus from a label being edited in place.
     setNodes((prev) => {
@@ -282,11 +347,11 @@ export function Canvas({
         return m ? { ...n, measured: m } : n;
       });
     });
-  }, [diagram, selectedKey]);
+  }, [diagram, selectedKey, names]);
 
   useEffect(() => {
-    setEdges(toFlowEdges(diagram, selectedEdge));
-  }, [diagram, selectedEdge]);
+    setEdges(toFlowEdges(diagram, selectedEdge, names));
+  }, [diagram, selectedEdge, names]);
 
   /** Absolute rectangle of a node as the canvas currently draws it. */
   const rectOf = useCallback(
@@ -389,6 +454,101 @@ export function Canvas({
     fitting.current = false;
     userMoved.current = true;
   }, []);
+
+  /** Every node's rectangle as drawn, for reading order and Alt+arrow. */
+  const boxes = useCallback(
+    (): Box[] =>
+      nodesRef.current.flatMap((n) => {
+        const r = rectOf(n.id);
+        return r ? [{ id: n.id, ...r }] : [];
+      }),
+    [rectOf],
+  );
+
+  /** Tab order of the canvas (D35): nodes in reading order, mirrored in RTL, then connections. */
+  const itemOrder = useCallback(() => {
+    // The canvas itself is always laid out left to right; the app around it may not be.
+    const rtl = container.current?.parentElement?.closest('[dir]')?.getAttribute('dir') === 'rtl';
+    return tabOrder(diagramRef.current, boxes(), rtl);
+  }, [boxes]);
+
+  /** The element React Flow draws for a node or connection, when it is drawn. */
+  const itemElement = useCallback((item: CanvasItem) => {
+    const id = item.type === 'node' ? item.id : `e${item.index}`;
+    const kind = item.type === 'node' ? 'node' : 'edge';
+    return (
+      container.current?.querySelector<HTMLElement | SVGElement>(
+        `.react-flow__${kind}[data-id="${CSS.escape(id)}"]`,
+      ) ?? null
+    );
+  }, []);
+
+  /** The node or connection a key or focus event happened on, if it is one. */
+  const itemOf = useCallback((el: EventTarget | null): CanvasItem | null => {
+    if (!(el instanceof Element) || !container.current?.contains(el)) return null;
+    const node = el.closest('.react-flow__node');
+    const nodeId = node?.getAttribute('data-id');
+    if (nodeId) return { type: 'node', id: nodeId };
+    const edgeId = el.closest('.react-flow__edge')?.getAttribute('data-id');
+    if (edgeId?.startsWith('e')) return { type: 'edge', index: Number(edgeId.slice(1)) };
+    return null;
+  }, []);
+
+  const isSelected = useCallback((item: CanvasItem) => {
+    const s = selectionRef.current;
+    return item.type === 'node'
+      ? selectedNodeIds(s).includes(item.id)
+      : s?.type === 'edge' && s.index === item.index;
+  }, []);
+
+  /** Pans (without zooming) so an item the keyboard moved to is in view. */
+  const revealItem = useCallback(
+    (item: CanvasItem) => {
+      const box = container.current?.getBoundingClientRect();
+      if (!box) return;
+      const el = itemElement(item);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        const cx = r.x + r.width / 2;
+        const cy = r.y + r.height / 2;
+        if (cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom) return;
+      }
+      const centreOf = (id: string) => {
+        const r = rectOf(id);
+        return r && { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+      };
+      let at: { x: number; y: number } | null = null;
+      if (item.type === 'node') at = centreOf(item.id);
+      else {
+        const e = diagramRef.current.edges[item.index];
+        const a = e && centreOf(e.from);
+        const b = e && centreOf(e.to);
+        if (a && b) at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      }
+      if (!at) return;
+      // The user went there on purpose: a later resize must not re-fit the view away from it.
+      onUserMove();
+      void rf.setCenter(at.x, at.y, { zoom: rf.getZoom() });
+    },
+    [itemElement, onUserMove, rectOf, rf],
+  );
+
+  /** Moves keyboard focus to a node or connection, bringing it into view first. */
+  const focusItem = useCallback(
+    (item: CanvasItem) => {
+      revealItem(item);
+      const el = itemElement(item);
+      if (el) {
+        el.focus({ preventScroll: true });
+        return;
+      }
+      // Large diagrams only draw what is in view: wait for the item to be drawn.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => itemElement(item)?.focus({ preventScroll: true })),
+      );
+    },
+    [itemElement, revealItem],
+  );
 
   // Pans, keeping the zoom, to put an item in the middle when it is out of view; an item already
   // wholly in view stays where it is. A pan counts as the user moving the view (D20).
@@ -835,10 +995,33 @@ export function Canvas({
   /** The open context menu: where it is (window coordinates) and what it is for. */
   const [menu, setMenu] = useState<{ x: number; y: number; target: MenuTarget } | null>(null);
 
-  const closeMenu = useCallback((refocus: boolean) => {
-    setMenu(null);
-    if (refocus) container.current?.focus({ preventScroll: true });
-  }, []);
+  /** The node or connection that had keyboard focus when the menu opened, to give it back. */
+  const menuReturn = useRef<CanvasItem | null>(null);
+
+  const openMenu = useCallback(
+    (m: { x: number; y: number; target: MenuTarget }) => {
+      const item = itemOf(document.activeElement);
+      // A menu for another item than the focused one (or the pane) gives focus to the canvas.
+      const forItem =
+        item?.type === 'node'
+          ? m.target.type === 'nodes' && m.target.ids.includes(item.id)
+          : m.target.type === 'edge' && m.target.index === item?.index;
+      menuReturn.current = forItem ? item : null;
+      setMenu(m);
+    },
+    [itemOf],
+  );
+
+  const closeMenu = useCallback(
+    (refocus: boolean) => {
+      setMenu(null);
+      if (!refocus) return;
+      const item = menuReturn.current;
+      const el = item && itemElement(item);
+      (el ?? container.current)?.focus({ preventScroll: true });
+    },
+    [itemElement],
+  );
 
   /** Right-click on a node: an unselected one is selected first; a multi-selection stays. */
   const onNodeContextMenu = useCallback(
@@ -850,9 +1033,9 @@ export function Canvas({
       const current = selectedNodeIds(selectionRef.current);
       const ids = current.includes(node.id) ? current : [node.id];
       if (ids !== current) onSelect({ type: 'node', id: node.id });
-      setMenu({ x: e.clientX, y: e.clientY, target: { type: 'nodes', ids } });
+      openMenu({ x: e.clientX, y: e.clientY, target: { type: 'nodes', ids } });
     },
-    [commitNudge, onSelect],
+    [commitNudge, onSelect, openMenu],
   );
 
   const onSelectionContextMenu = useCallback(
@@ -861,9 +1044,9 @@ export function Canvas({
       commitNudge();
       const ids = nodes.map((n) => n.id);
       if (!ids.length) return;
-      setMenu({ x: e.clientX, y: e.clientY, target: { type: 'nodes', ids } });
+      openMenu({ x: e.clientX, y: e.clientY, target: { type: 'nodes', ids } });
     },
-    [commitNudge],
+    [commitNudge, openMenu],
   );
 
   const onEdgeContextMenu = useCallback(
@@ -874,9 +1057,9 @@ export function Canvas({
       const index = Number(edge.id.slice(1));
       if (!sameSelection(selectionRef.current, { type: 'edge', index }))
         onSelect({ type: 'edge', index });
-      setMenu({ x: e.clientX, y: e.clientY, target: { type: 'edge', index } });
+      openMenu({ x: e.clientX, y: e.clientY, target: { type: 'edge', index } });
     },
-    [commitNudge, onSelect],
+    [commitNudge, onSelect, openMenu],
   );
 
   /** Right-click on the empty canvas clears the selection, as a click there does. */
@@ -886,9 +1069,9 @@ export function Canvas({
       commitNudge();
       if (selectionRef.current) onSelect(null);
       const at = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-      setMenu({ x: e.clientX, y: e.clientY, target: { type: 'pane', at } });
+      openMenu({ x: e.clientX, y: e.clientY, target: { type: 'pane', at } });
     },
-    [commitNudge, onSelect, rf],
+    [commitNudge, onSelect, openMenu, rf],
   );
 
   /**
@@ -931,8 +1114,8 @@ export function Canvas({
     let at = flow ? rf.flowToScreenPosition(flow) : middle;
     // Scrolled out of view: open in the middle of the canvas instead.
     if (at.x < box.left || at.x > box.right || at.y < box.top || at.y > box.bottom) at = middle;
-    setMenu({ x: at.x, y: at.y, target });
-  }, [commitNudge, rectOf, rf]);
+    openMenu({ x: at.x, y: at.y, target });
+  }, [commitNudge, openMenu, rectOf, rf]);
 
   // The menu goes when the canvas is hidden, and when what it was for has gone.
   useEffect(() => {
@@ -1141,6 +1324,17 @@ export function Canvas({
           })),
         ],
       },
+    );
+    // The keyboard way to draw a connection (D17); groups and nodes with no free side can't.
+    if (single && menuActions)
+      entries.push({
+        id: 'connect',
+        label: t('keyboard.connectTo'),
+        icon: 'cable',
+        disabled: connectSourceBlock(d, single.id) !== null,
+        onSelect: () => menuActions.connect(single.id),
+      });
+    entries.push(
       separator('s1'),
       {
         id: 'duplicate',
@@ -1176,8 +1370,19 @@ export function Canvas({
         const target = editingRef.current;
         setEditing(null);
         onLabelDraftRef.current?.(null);
-        // After Enter or Escape the keyboard stays on the canvas; a click elsewhere keeps its focus.
-        if (byKey) container.current?.focus({ preventScroll: true });
+        // After Enter or Escape the keyboard goes back to the node or connection that was edited
+        // (or the canvas, if it is gone); a click elsewhere keeps its focus.
+        if (byKey) {
+          const item: CanvasItem | null =
+            target?.type === 'node'
+              ? { type: 'node', id: target.id }
+              : target
+                ? { type: 'edge', index: Number(target.id.slice(1)) }
+                : null;
+          (item && itemElement(item) ? itemElement(item)! : container.current)?.focus({
+            preventScroll: true,
+          });
+        }
         if (!target || value === null) return;
         const label = cleanLabelInput(value);
         const d = diagramRef.current;
@@ -1200,7 +1405,7 @@ export function Canvas({
         }
       },
     }),
-    [editing, onChange],
+    [editing, itemElement, onChange],
   );
 
   // The node or connection went away while being edited (typed out in the code editor, undone).
@@ -1216,12 +1421,78 @@ export function Canvas({
     }
   }, [diagram, editing]);
 
+  /**
+   * Selects a node or connection from the keyboard (Enter, Space). With `toggle` (Shift+Space) a
+   * node is added to or taken out of the selected nodes instead.
+   */
+  const selectItem = useCallback(
+    (item: CanvasItem, toggle = false) => {
+      let next: Selection;
+      if (item.type === 'edge') next = { type: 'edge', index: item.index };
+      else if (toggle) {
+        const ids = selectedNodeIds(selectionRef.current);
+        next = nodesSelection(
+          ids.includes(item.id) ? ids.filter((id) => id !== item.id) : [...ids, item.id],
+        );
+      } else next = { type: 'node', id: item.id };
+      if (sameSelection(next, selectionRef.current)) return;
+      // Reported at once, as for a click: the next key must find it selected.
+      selectionRef.current = next;
+      onSelect(next);
+    },
+    [onSelect],
+  );
+
+  /**
+   * Alt+arrow: focus goes to the nearest node that way, from the focused node or connection, else
+   * from the selected node; with neither, to the first node. When the node it leaves was the
+   * (only) selected one, the selection goes along, as in draw.io.
+   */
+  const moveFocus = useCallback(
+    (item: CanvasItem | null, key: string) => {
+      const direction = ALT_ARROWS[key]!;
+      const s = selectionRef.current;
+      const all = boxes();
+      let from: Box | null = null;
+      if (item?.type === 'node') from = all.find((b) => b.id === item.id) ?? null;
+      else if (item?.type === 'edge') {
+        const e = diagramRef.current.edges[item.index];
+        const a = e && all.find((b) => b.id === e.from);
+        const b = e && all.find((x) => x.id === e.to);
+        if (a && b)
+          from = {
+            id: '',
+            x: (a.x + a.w / 2 + b.x + b.w / 2) / 2,
+            y: (a.y + a.h / 2 + b.y + b.h / 2) / 2,
+            w: 0,
+            h: 0,
+          };
+      } else if (s?.type === 'node') from = all.find((b) => b.id === s.id) ?? null;
+      const next = from
+        ? nearestInDirection(from, all, direction)
+        : (itemOrder().find((it) => it.type === 'node') as { id: string } | undefined)?.id;
+      if (!next) return;
+      if (s?.type === 'node' && from?.id === s.id) selectItem({ type: 'node', id: next });
+      focusItem({ type: 'node', id: next });
+    },
+    [boxes, focusItem, itemOrder, selectItem],
+  );
+
   const onKeyDown = useCallback(
     (e: CanvasKeyEvent) => {
       const target = e.target as HTMLElement;
       if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
       const dir = ARROWS[e.key];
       const mod = e.ctrlKey || e.metaKey;
+      /** The node or connection with keyboard focus, if any. */
+      const item = itemOf(target);
+      if (dir && e.altKey && !mod && !e.shiftKey) {
+        commitNudge();
+        // Also keeps Alt+Left from going back in the browser's history.
+        e.preventDefault();
+        moveFocus(item, e.key);
+        return;
+      }
       if (!dir || mod || e.altKey) {
         commitNudge();
         if (mod && !e.altKey && !e.shiftKey) {
@@ -1240,9 +1511,24 @@ export function Canvas({
         ) {
           // Prevented, the browser opens no menu of its own.
           e.preventDefault();
+          // The menu is for the focused item; one outside the selection is selected first.
+          if (item && !isSelected(item)) selectItem(item);
           openMenuFromKeyboard();
         } else if ((e.key === 'F2' || e.key === 'Enter') && !mod && !e.altKey && !e.shiftKey) {
-          if (editSelection()) e.preventDefault();
+          // On a focused node or connection, Enter selects it if it isn't selected yet and edits
+          // its label if it is (D13, D35); F2 always edits. Without one, both edit the selection.
+          if (item && e.key === 'Enter' && !isSelected(item)) {
+            e.preventDefault();
+            selectItem(item);
+          } else if (item) {
+            if (startEdit(item.type === 'node' ? item : { type: 'edge', id: `e${item.index}` }))
+              e.preventDefault();
+          } else if (editSelection()) e.preventDefault();
+        } else if (e.key === ' ' && item && !mod && !e.altKey) {
+          // Space selects the focused item; Shift+Space adds a node to the selection or takes it
+          // out.
+          e.preventDefault();
+          selectItem(item, e.shiftKey && item.type === 'node');
         } else if (e.key === 'Escape' && !mod && !e.altKey) {
           // First cancel a connection being drawn, then clear the selection. With neither, the
           // key goes on (to leave focus mode).
@@ -1259,8 +1545,18 @@ export function Canvas({
         return;
       }
       if (readOnlyRef.current) return;
+      // On a focused node or connection that isn't selected, the arrows have nothing to move: the
+      // selection elsewhere stays where it is.
+      if (item && !isSelected(item)) {
+        e.preventDefault();
+        return;
+      }
       const all = nodesRef.current;
-      const selected = new Set(all.filter((n) => n.selected).map((n) => n.id));
+      // A selection made from the keyboard a moment ago may not have reached the nodes yet.
+      const selected = new Set([
+        ...all.filter((n) => n.selected).map((n) => n.id),
+        ...selectedNodeIds(selectionRef.current),
+      ]);
       const byId = new Map(all.map((n) => [n.id, n]));
       // A child already moves with its group; moving it too would double the step.
       const hasSelectedAncestor = (n: ArchFlowNode) => {
@@ -1268,7 +1564,7 @@ export function Canvas({
           if (selected.has(p)) return true;
         return false;
       };
-      const moving = all.filter((n) => n.selected && !hasSelectedAncestor(n));
+      const moving = all.filter((n) => selected.has(n.id) && !hasSelectedAncestor(n));
       if (!moving.length) return;
       e.preventDefault();
       const ids = moving.map((n) => n.id).join('\n');
@@ -1296,8 +1592,13 @@ export function Canvas({
       clipboardAction,
       commitNudge,
       editSelection,
+      isSelected,
+      itemOf,
+      moveFocus,
       onSelect,
       openMenuFromKeyboard,
+      selectItem,
+      startEdit,
       store,
       viewKey,
     ],
@@ -1320,6 +1621,106 @@ export function Canvas({
     return () => window.removeEventListener('keydown', onWindowKey);
   }, [onKeyDown]);
 
+  /** While a Tab key press moves the focus: 1 forward, -1 back (Shift+Tab), else 0. */
+  const tabbing = useRef<1 | -1 | 0>(0);
+  useEffect(() => {
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      tabbing.current = e.shiftKey ? -1 : 1;
+      // The browser moves the focus right after the key event, before this timer runs.
+      setTimeout(() => (tabbing.current = 0), 0);
+    };
+    window.addEventListener('keydown', onTab, true);
+    return () => window.removeEventListener('keydown', onTab, true);
+  }, []);
+
+  /**
+   * Keys on a focused node or connection, and Tab on the canvas, are handled here before React
+   * Flow sees them: it would select on Enter and move nodes by its own step on the arrows.
+   */
+  const onKeyCapture = useCallback(
+    (e: React.KeyboardEvent) => {
+      stopFitting();
+      const target = e.target as HTMLElement;
+      if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const item = itemOf(target);
+      if (
+        e.key === 'Tab' &&
+        (item || target === container.current) &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
+        // Tab walks the nodes in reading order, then the connections (D35), and then leaves the
+        // canvas the way the browser would have.
+        e.preventDefault();
+        e.stopPropagation();
+        commitNudge();
+        const step = e.shiftKey ? -1 : 1;
+        const next = stepItem(itemOrder(), item, step);
+        if (next) focusItem(next);
+        else if (container.current) tabbableBeyond(container.current, step)?.focus();
+        return;
+      }
+      if (!item) return;
+      const owned = !!ARROWS[e.key] || e.key === 'Enter' || e.key === ' ';
+      if (owned || e.key === 'Escape') {
+        onKeyDown(e);
+        // An Escape with nothing to cancel goes on, to leave focus mode.
+        if (owned || e.defaultPrevented) e.stopPropagation();
+      }
+    },
+    [commitNudge, focusItem, itemOf, itemOrder, onKeyDown, stopFitting],
+  );
+
+  /**
+   * Tab from outside lands on whichever node or connection comes first in the page; start at the
+   * first (or, going back, the last) in reading order instead. Keyboard focus also brings the
+   * item into view.
+   */
+  const onFocusCapture = useCallback(
+    (e: React.FocusEvent) => {
+      const el = e.target as Element;
+      if (!el.matches('.react-flow__node, .react-flow__edge')) return;
+      const item = itemOf(el);
+      if (!item) return;
+      const step = tabbing.current;
+      if (step && !itemOf(e.relatedTarget)) {
+        const order = itemOrder();
+        const want = step > 0 ? order[0] : order[order.length - 1];
+        const same =
+          want?.type === 'node'
+            ? item.type === 'node' && item.id === want.id
+            : item.type === 'edge' && item.index === want?.index;
+        if (want && !same) {
+          focusItem(want);
+          return;
+        }
+      }
+      if (el.matches(':focus-visible')) revealItem(item);
+    },
+    [focusItem, itemOf, itemOrder, revealItem],
+  );
+
+  // Selection changes are announced politely to screen readers (D36).
+  const [announcement, setAnnouncement] = useState('');
+  const announced = useRef(selection);
+  useEffect(() => {
+    if (sameSelection(announced.current, selection)) return;
+    announced.current = selection;
+    setAnnouncement(selectionMessage(diagramRef.current, selection, t));
+  }, [selection, t]);
+
+  // React Flow's own descriptions of what the keys do, in the user's language.
+  const ariaLabelConfig = useMemo(
+    () => ({
+      'node.a11yDescription.default': t('keyboard.nodeHelp'),
+      'node.a11yDescription.keyboardDisabled': t('keyboard.nodeHelp'),
+      'edge.a11yDescription.default': t('keyboard.edgeHelp'),
+    }),
+    [t],
+  );
+
   return (
     <CanvasActionsContext.Provider value={actions}>
       <LabelEditContext.Provider value={labelEditing}>
@@ -1338,6 +1739,7 @@ export function Canvas({
             if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
           }}
           onKeyDown={onKeyDown}
+          onFocusCapture={onFocusCapture}
           onMouseMove={(e) => {
             pointer.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
           }}
@@ -1356,7 +1758,7 @@ export function Canvas({
           // Any interaction with the canvas (click, key, drop) ends the timed fitting after a load,
           // so pasting or adding a node right away never moves the view under the user.
           onPointerDownCapture={stopFitting}
-          onKeyDownCapture={stopFitting}
+          onKeyDownCapture={onKeyCapture}
           onDropCapture={stopFitting}
         >
           <ReactFlow<ArchFlowNode>
@@ -1389,8 +1791,10 @@ export function Canvas({
             nodesDraggable={!readOnly}
             nodesConnectable={!readOnly}
             multiSelectionKeyCode={MULTI_SELECT_KEYS}
-            // Arrow keys are handled above, in grid steps and as one undoable change.
-            disableKeyboardA11y
+            // Nodes and connections take keyboard focus (D35). Their keys are handled above: arrows
+            // nudge in grid steps as one undoable change, and focus brings an item into view.
+            autoPanOnNodeFocus={false}
+            ariaLabelConfig={ariaLabelConfig}
             onlyRenderVisibleElements={diagram.nodes.length > LARGE_DIAGRAM}
             colorMode={theme}
             panOnScroll={!wheelZoom}
@@ -1408,6 +1812,9 @@ export function Canvas({
             <Controls />
             <MiniMap pannable zoomable style={{ width: 168, height: 112 }} />
           </ReactFlow>
+          <div className="sr-only" aria-live="polite" aria-atomic="true">
+            {announcement}
+          </div>
         </div>
         {/* Outside the canvas element, so its key and pointer handlers don't see the menu's. */}
         {menu && container.current && (
