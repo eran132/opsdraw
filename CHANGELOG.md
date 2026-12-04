@@ -8,6 +8,15 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
 
 ### Added
 
+- App: the canvas works from the keyboard (#14). Tab and Shift+Tab move through the nodes in
+  reading order (mirrored in right-to-left languages) and then the connections; Enter or Space
+  selects the focused item and Enter on a selected one edits its label; Alt+arrow goes to the
+  nearest node in that direction; the arrow keys still nudge the selection as one undo step.
+  **Connect to…** (context menu, properties panel and command palette) connects the selected
+  node to one picked from a searchable list, on the sides auto layout would choose; groups and
+  nodes with no free side are listed but disabled, with the reason. Nodes and connections have
+  screen-reader names ("Service Orders DB, Database, in VPC, 2 connections"), selection changes
+  are announced, and connection handles have a 24 px hit area.
 - App: a context menu on the canvas (right-click, Shift+F10 or the Menu key). Nodes and
   selections get Edit label, Change icon…, Color, Move to group, Duplicate, Delete and Reveal in
   code; connections get Edit label, Arrows, Reverse, Delete and Reveal in code; the empty canvas
