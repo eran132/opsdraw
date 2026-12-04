@@ -8,6 +8,13 @@ versioned separately on npm (`mcp-v*` tags publish the server).
 
 ### Added
 
+- App: six diagram templates (three-tier web app, Kubernetes platform, event-driven, data
+  platform, homelab, hybrid on-premises and cloud) under **File › New from template…** and in
+  the command palette. Each is a laid-out, colored `.mmd` file in `packages/app/src/templates/`
+  that passes `opsdraw validate --strict` in CI, and opens as a new untitled document (asking
+  first when there are unsaved changes).
+- App: an empty canvas shows a card with **Start from a template**, Import infrastructure…,
+  Open a .mmd file, and how to add a first node from the palette or Ctrl+K.
 - App: a context menu on the canvas (right-click, Shift+F10 or the Menu key). Nodes and
   selections get Edit label, Change icon…, Color, Move to group, Duplicate, Delete and Reveal in
   code; connections get Edit label, Arrows, Reverse, Delete and Reveal in code; the empty canvas
