@@ -1,5 +1,5 @@
 import type { ArchEdge, ArchNode, Diagram, NodeLayout } from './model';
-import { descendantsOf } from './model';
+import { clampTier, descendantsOf } from './model';
 import type { LayoutDirection } from './layout';
 import { GROUP_PADDING, JUNCTION_SIZE, SERVICE_SIZE, assignPorts, autoLayout } from './layout';
 import { absoluteRects } from './svg';
@@ -186,7 +186,7 @@ function chain(byId: ReadonlyMap<string, ArchNode>, id: string): string[] {
  *   changed: positions are relative to the parent, so a moved node gets a fresh position.
  * - An edge whose `from->to` pair exists in both keeps its previous sides, and its route when
  *   neither end (nor any group around them) moved.
- * - A node that exists in both keeps its previous `%% @style` colors.
+ * - A node that exists in both keeps its previous `%% @style` colors and `%% @z` tier.
  * - Hub junctions that layout added for fan-out are kept, with their edges.
  * - The previous diagram's free-form comments are kept, and so is its title when `next` has none.
  *
@@ -242,6 +242,13 @@ export function mergeLayout(previous: Diagram, next: Diagram): MergeResult {
     layout,
     comments: next.comments.length ? [...next.comments] : [...previous.comments],
   };
+  // Tiers are presentation too: next's own win, otherwise the previous tier is kept.
+  const tiers: Record<string, number> = {};
+  for (const n of nodes) {
+    const z = clampTier(next.tiers?.[n.id] ?? (prevNodes.has(n.id) ? previous.tiers?.[n.id] : 0));
+    if (z) tiers[n.id] = z;
+  }
+  if (Object.keys(tiers).length) diagram.tiers = tiers;
   const title = next.title ?? previous.title;
   if (title !== undefined) diagram.title = title;
 

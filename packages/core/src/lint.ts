@@ -3,8 +3,9 @@ import { GENERIC_CATALOG, MERMAID_BUILTIN_ICONS, parseIconRef } from './icons';
 
 /**
  * Lint checks for diagrams that parse fine but will render badly or not as intended:
- * icons that other Mermaid renderers can't draw, edges sharing a node side, unknown icons and
- * leftovers such as empty groups or unconnected services.
+ * icons that other Mermaid renderers can't draw, edges sharing a node side or spanning more than
+ * one step of stock Mermaid's layout grid, unknown icons and leftovers such as empty groups,
+ * unconnected services or `%% @z` tiers of nodes that don't exist.
  */
 
 export interface LintIssue {
@@ -93,9 +94,78 @@ function declarationLines(source: string): Map<string, number> {
   return out;
 }
 
+/** Line numbers of `%% @z` lines in Mermaid source, by id (the last one wins, like the parser). */
+function tierLines(source: string): Map<string, number> {
+  const out = new Map<string, number>();
+  source
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .forEach((l, i) => {
+      const m = /^\s*%%\s*@z\s+([A-Za-z_][\w-]*)/.exec(l);
+      if (m) out.set(m[1]!, i + 1);
+    });
+  return out;
+}
+
 const SIDE_NAMES: Record<Side, string> = { T: 'top', B: 'bottom', L: 'left', R: 'right' };
 
 const edgeText = (e: ArchEdge) => `${e.from}:${e.fromSide} -> ${e.toSide}:${e.to}`;
+
+/** A node's cell on stock Mermaid's layout grid; `map` numbers the connected part it is in. */
+export interface GridCell {
+  x: number;
+  y: number;
+  map: number;
+}
+
+const isX = (s: Side) => s === 'L' || s === 'R';
+
+/** Mermaid's `shiftPositionByArchitectureDirectionPair`, quirks included (y grows upwards). */
+function shift(x: number, y: number, lhs: Side, rhs: Side): [number, number] {
+  if (isX(lhs)) return [x + (lhs === 'L' ? -1 : 1), isX(rhs) ? y : y + (rhs === 'T' ? 1 : -1)];
+  return [isX(rhs) ? x + (rhs === 'L' ? 1 : -1) : x, y + (lhs === 'T' ? 1 : -1)];
+}
+
+/**
+ * The grid cells stock Mermaid (GitHub, GitLab) gives services and junctions before its force
+ * layout runs, replicating `getDataStructures` of Mermaid's architecture diagram: services, then
+ * junctions, in declaration order; each node keeps one neighbour per side pair (a later edge with
+ * the same pair replaces an earlier one); then a breadth-first walk from the first node not yet
+ * placed. Positions stored in `@pos` play no part.
+ */
+export function stockMermaidGrid(diagram: Diagram): Map<string, GridCell> {
+  const order = [
+    ...diagram.nodes.filter((n) => n.kind === 'service'),
+    ...diagram.nodes.filter((n) => n.kind === 'junction'),
+  ].map((n) => n.id);
+  const adj = new Map<string, Map<string, string>>(order.map((id) => [id, new Map()]));
+  for (const e of diagram.edges) {
+    if (e.fromSide === e.toSide) continue; // Mermaid drops LL, RR, TT and BB pairs
+    adj.get(e.from)?.set(`${e.fromSide}${e.toSide}`, e.to);
+    if (e.from !== e.to) adj.get(e.to)?.set(`${e.toSide}${e.fromSide}`, e.from);
+  }
+  const cells = new Map<string, GridCell>();
+  const visited = new Set<string>();
+  let map = 0;
+  for (const start of order) {
+    if (visited.has(start)) continue;
+    cells.set(start, { x: 0, y: 0, map });
+    const queue = [start];
+    while (queue.length) {
+      const id = queue.shift()!;
+      visited.add(id);
+      const { x, y } = cells.get(id)!;
+      for (const [pair, next] of adj.get(id)!) {
+        if (visited.has(next) || !adj.has(next)) continue;
+        const [nx, ny] = shift(x, y, pair[0] as Side, pair[1] as Side);
+        cells.set(next, { x: nx, y: ny, map });
+        queue.push(next);
+      }
+    }
+    map++;
+  }
+  return cells;
+}
 
 export function lintDiagram(diagram: Diagram, options: LintOptions = {}): LintIssue[] {
   const issues: LintIssue[] = [];
@@ -152,6 +222,24 @@ export function lintDiagram(diagram: Diagram, options: LintOptions = {}): LintIs
     });
   }
 
+  // GitHub ignores @pos and places nodes on Mermaid's grid from the edge sides alone. An edge
+  // whose ends land more than one grid step apart breaks that layout (mermaid-js/mermaid#6166).
+  const grid = stockMermaidGrid(diagram);
+  for (const e of diagram.edges) {
+    const a = grid.get(e.from);
+    const b = grid.get(e.to);
+    // Same-side edges (T to T, ...) are left out of the grid, so they can be any length.
+    if (e.from === e.to || e.fromSide === e.toSide || !a || !b || a.map !== b.map) continue;
+    const steps = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    if (steps <= 1) continue;
+    issues.push({
+      severity: 'warning',
+      code: 'multi-hop-edge',
+      message: `${edgeText(e)} spans ${steps} grid steps in the layout GitHub/GitLab's Mermaid derives from edge sides (it ignores @pos), so the diagram renders unpredictably there; route it through a junction or pick sides that make the two nodes neighbours`,
+      ...at(e.from),
+    });
+  }
+
   const parents = new Set(diagram.nodes.map((n) => n.parent).filter(Boolean));
   for (const n of diagram.nodes) {
     if (n.kind === 'group' && !parents.has(n.id)) {
@@ -176,6 +264,21 @@ export function lintDiagram(diagram: Diagram, options: LintOptions = {}): LintIs
         });
       }
     }
+  }
+
+  // `%% @z` lines are kept for unknown ids (a typo, or a node that was removed): the tier does nothing.
+  const ids = new Set(diagram.nodes.map((n) => n.id));
+  const zLines = options.source ? tierLines(options.source) : new Map<string, number>();
+  for (const id of Object.keys(diagram.tiers ?? {})) {
+    if (ids.has(id)) continue;
+    const line = zLines.get(id);
+    issues.push({
+      severity: 'warning',
+      code: 'unknown-z',
+      message: `"%% @z ${id}" names a node that does not exist; remove the line or fix the id`,
+      nodeId: id,
+      ...(line === undefined ? {} : { line }),
+    });
   }
 
   return issues;

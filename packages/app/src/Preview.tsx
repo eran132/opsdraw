@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import mermaid from 'mermaid';
 import { useTranslation } from 'react-i18next';
-import type { Diagram } from '@opsdraw/core';
-import { usePacksVersion } from './Icon';
+import { asGitHubRenders, type Diagram } from '@opsdraw/core';
+import { UiIcon, usePacksVersion } from './Icon';
 import { builtinFor, isPrefixedIcon, toBuiltinIcons } from './builtinIcons';
+import { storage } from './storage';
 import { getTheme, useTheme } from './theme';
 
 let counter = 0;
@@ -40,12 +41,19 @@ export function Preview({
   const [svg, setSvg] = useState('');
   const [error, setError] = useState('');
   const latest = useRef(0);
+  const [asGitHub, setAsGitHub] = useState(() => storage.get('github-preview') === 'on');
+  function toggleAsGitHub() {
+    setAsGitHub(!asGitHub);
+    storage.set('github-preview', asGitHub ? 'off' : 'on');
+  }
+  const github = useMemo(() => (asGitHub ? asGitHubRenders(text) : null), [asGitHub, text]);
+  const shown = github?.text ?? text;
 
   useEffect(() => {
     const run = ++latest.current;
     initMermaid(theme === 'dark');
     const t = setTimeout(() => {
-      renderMermaid(text).then(
+      renderMermaid(shown).then(
         (out) => {
           if (run !== latest.current) return;
           setSvg(out);
@@ -55,13 +63,33 @@ export function Preview({
       );
     }, 250);
     return () => clearTimeout(t);
-  }, [text, packs, theme]);
+  }, [shown, packs, theme]);
 
   const packIcons = diagram?.nodes.filter((n) => isPrefixedIcon(n.icon)) ?? [];
   const mappable = packIcons.filter((n) => builtinFor(n.icon)).length;
 
   return (
     <div className="preview-wrap">
+      <div className="preview-bar tip-start">
+        <button
+          type="button"
+          className="sm ghost"
+          aria-pressed={asGitHub}
+          data-tooltip={t('preview.asGitHubHint')}
+          data-testid="github-preview-toggle"
+          onClick={toggleAsGitHub}
+        >
+          <UiIcon name={asGitHub ? 'square-check' : 'square'} />
+          {t('preview.asGitHub')}
+        </button>
+        {github && (
+          <span className="preview-note" role="status" data-testid="github-preview-note">
+            {github.replaced.length
+              ? t('preview.asGitHubReplaced', { count: github.replaced.length })
+              : t('preview.asGitHubAllDrawn')}
+          </span>
+        )}
+      </div>
       {diagram && packIcons.length > 0 && (
         <div className="banner info" role="note" data-testid="github-icons-hint">
           <span>{t('preview.githubIcons')}</span>
