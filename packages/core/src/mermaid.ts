@@ -9,7 +9,7 @@ import type {
   Point,
   Side,
 } from './model';
-import { emptyDiagram, idProblem, isValidIconRef } from './model';
+import { clampTier, emptyDiagram, idProblem, isValidIconRef } from './model';
 import { formatStyle, parseStyleTokens } from './style';
 
 /**
@@ -20,6 +20,7 @@ import { formatStyle, parseStyleTokens } from './style';
  * Edge routes from auto-layout are stored the same way, as `%% @route <from> <to> x,y x,y ...`
  * (absolute bend points between the two attachment sides), and colors as
  * `%% @style <id> color=<c> fill=<c> stroke=<c>` (hex or a palette name; see `style.ts`).
+ * Isometric tiers are `%% @z <id> <n>`, a whole number from -8 to 8 relative to the parent.
  */
 
 const ID = '[A-Za-z_][\\w-]*';
@@ -37,6 +38,7 @@ const ROUTE_RE = new RegExp(
   `^%%\\s*@route\\s+(${ID})\\s+(${ID})((?:\\s+-?[\\d.]+,-?[\\d.]+)+)\\s*$`,
 );
 const STYLE_RE = new RegExp(`^%%\\s*@style\\s+(${ID})((?:\\s+\\S+)*)\\s*$`);
+const Z_RE = new RegExp(`^%%\\s*@z\\s+(${ID})\\s+([+-]?\\d+)\\s*$`);
 
 export function parseArchitecture(source: string): ParseResult {
   const diagram = emptyDiagram();
@@ -48,6 +50,7 @@ export function parseArchitecture(source: string): ParseResult {
   const styles = new Map<string, NodeStyle>();
   let route: RegExpExecArray | null;
   let styled: RegExpExecArray | null;
+  let tier: RegExpExecArray | null;
   let i = 0;
 
   // Optional YAML front matter; only `title` is interpreted.
@@ -92,6 +95,9 @@ export function parseArchitecture(source: string): ParseResult {
       } else if ((styled = STYLE_RE.exec(line))) {
         const style = parseStyleTokens(styled[2] ?? '');
         if (style) styles.set(styled[1]!, style);
+      } else if ((tier = Z_RE.exec(line))) {
+        // Kept for unknown ids too (like @pos), so lint can report them.
+        (diagram.tiers ??= {})[tier[1]!] = clampTier(Number(tier[2]));
       } else if (!/^%%\s*@/.test(line)) {
         diagram.comments.push(line.replace(/^%%\s?/, ''));
       }
@@ -255,7 +261,10 @@ export function serializeArchitecture(diagram: Diagram): string {
   const styled = diagram.nodes
     .filter((n) => n.kind !== 'junction' && formatStyle(n.style))
     .sort((a, b) => cmp(a.id, b.id));
-  if (positioned.length || routed.length || styled.length) {
+  const tiered = diagram.nodes
+    .filter((n) => clampTier(diagram.tiers?.[n.id]))
+    .sort((a, b) => cmp(a.id, b.id));
+  if (positioned.length || routed.length || styled.length || tiered.length) {
     out.push('', '  %% @layout opsdraw canvas positions (Mermaid ignores these lines)');
     for (const n of positioned) {
       const l = diagram.layout[n.id]!;
@@ -263,6 +272,7 @@ export function serializeArchitecture(diagram: Diagram): string {
       out.push(`  %% @pos ${n.id} ${round(l.x)} ${round(l.y)}${size}`);
     }
     for (const n of styled) out.push(`  %% @style ${n.id} ${formatStyle(n.style)}`);
+    for (const n of tiered) out.push(`  %% @z ${n.id} ${clampTier(diagram.tiers![n.id])}`);
     for (const e of routed) {
       const pts = e.route!.map((p) => `${round(p.x)},${round(p.y)}`).join(' ');
       out.push(`  %% @route ${e.from} ${e.to} ${pts}`);

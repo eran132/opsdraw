@@ -1,6 +1,10 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parse } from '@mermaid-js/parser';
 import { describe, expect, it } from 'vitest';
 import {
+  asGitHubRenders,
   autoLayout,
   emptyDiagram,
   importIac,
@@ -164,16 +168,90 @@ spec:
   });
 });
 
+describe('the app templates render in stock Mermaid', () => {
+  const dir = fileURLToPath(new URL('../../app/src/templates/', import.meta.url));
+  const templates = readdirSync(dir).filter((f) => f.endsWith('.mmd'));
+
+  it('there are templates to check', () => expect(templates.length).toBeGreaterThan(0));
+
+  it.each(templates)('%s', async (file) => {
+    const text = readFileSync(path.join(dir, file), 'utf8');
+    expect(await mermaidAccepts(text)).toBeNull();
+  });
+});
+
 describe('the OpsDraw parser rejects what Mermaid rejects', () => {
-  it.each(['Lb', 'T1', 'Backend', 'Router'])('id %s', async (id) => {
+  // mermaid-js/mermaid#7022: `service TH(disk)` fails, `service tH(disk)` is fine.
+  it.each(['TH', 'Lb', 'T1', 'Backend', 'Router'])('id %s', async (id) => {
     const text = `architecture-beta\n  service ${id}(server)[X]\n`;
     expect(await mermaidAccepts(text)).not.toBeNull();
     expect(parseArchitecture(text).errors[0]?.message).toMatch(/uppercase T, B, L or R/);
+  });
+
+  it('but accepts the same ids in lowercase (#7022)', async () => {
+    const text = 'architecture-beta\n  service tH(disk)[X]\n';
+    expect(await mermaidAccepts(text)).toBeNull();
+    expect(parseArchitecture(text).errors).toEqual([]);
   });
 
   it('icon names with dots', async () => {
     const text = 'architecture-beta\n  service n(a.b:c)[N]\n';
     expect(await mermaidAccepts(text)).not.toBeNull();
     expect(parseArchitecture(text).errors[0]?.message).toMatch(/Invalid icon/);
+  });
+});
+
+describe('asGitHubRenders', () => {
+  // mermaid-js/mermaid#6848: icon packs don't load on GitHub, so these draw as placeholders.
+  const issue6848 = `architecture-beta
+    group rg(azure:resource-groups)[Resource Group]
+    service storage(azure:storage-accounts)[Storage Account] in rg
+`;
+
+  it('stays fast on a long line that is not a declaration', () => {
+    const line = `service ${'A'.repeat(100_000)}`;
+    const start = performance.now();
+    expect(asGitHubRenders(line)).toEqual({ text: line, replaced: [] });
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it('swaps pack icons for the placeholder GitHub draws (#6848)', async () => {
+    const { text, replaced } = asGitHubRenders(issue6848);
+    expect(replaced).toEqual([
+      { id: 'rg', icon: 'azure:resource-groups' },
+      { id: 'storage', icon: 'azure:storage-accounts' },
+    ]);
+    expect(text).toBe(`architecture-beta
+    group rg(unknown)[Resource Group]
+    service storage(unknown)[Storage Account] in rg
+`);
+    expect(await mermaidAccepts(text)).toBeNull();
+  });
+
+  it('keeps built-ins, junctions, edges, comments and layout lines as they are', () => {
+    const src = [
+      '---',
+      'title: service x(lucide:cpu)',
+      '---',
+      'architecture-beta',
+      '  %% service y(lucide:cpu)[Y]',
+      '  group g(cloud)[G]',
+      '  service a(lucide:server)[A] in g',
+      '  service b (database) [B]',
+      '  service c[No icon]',
+      '  service d(unknown)[D]',
+      '  junction j',
+      '  a:R --> L:b',
+      '  %% @pos a 10 20',
+      '',
+    ].join('\r\n');
+    const { text, replaced } = asGitHubRenders(src);
+    expect(replaced).toEqual([{ id: 'a', icon: 'lucide:server' }]);
+    expect(text).toBe(src.replace('a(lucide:server)', 'a(unknown)'));
+  });
+
+  it('returns the text unchanged when GitHub can draw every icon', () => {
+    const src = 'architecture-beta\n  service a(server)[A]\n';
+    expect(asGitHubRenders(src)).toEqual({ text: src, replaced: [] });
   });
 });

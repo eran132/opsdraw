@@ -4,12 +4,15 @@ const de: Messages = {
   app: { tagline: 'Architektur als Code' },
   toolbar: {
     new: 'Neu',
+    newFromTemplate: 'Neu aus Vorlage…',
     open: 'Öffnen…',
     save: 'Speichern',
     saveAs: 'Speichern unter…',
     importIac: 'Infrastruktur importieren…',
     exportSvg: 'Als SVG exportieren',
     exportPng: 'Als PNG exportieren',
+    exportIsoSvg: 'Isometrisches SVG',
+    exportIsoPng: 'Isometrisches PNG',
     layoutRight: 'Auto-Layout →',
     layoutDown: 'Auto-Layout ↓',
     iconPacks: 'Icon-Pakete…',
@@ -141,6 +144,14 @@ const de: Messages = {
     githubIcons:
       'GitHub und GitLab zeigen nur die eingebauten Symbole (cloud, database, disk, internet, server); andere Symbole erscheinen dort als Platzhalter. Um das Bild so zu teilen, wie du es siehst, committe eine exportierte SVG neben dieser Datei.',
     useBuiltins: 'Wo möglich eingebaute Symbole verwenden',
+    asGitHub: 'Wie GitHub es darstellt',
+    asGitHubHint:
+      'Vorschau mit Standard-Mermaid zeichnen, wie GitHub und GitLab: nur die fünf eingebauten Icons, keine Icon-Pakete',
+    asGitHubReplaced_one:
+      'GitHub kann {{count}} Icon dieses Diagramms nicht zeichnen; es erscheint als Fragezeichen.',
+    asGitHubReplaced_other:
+      'GitHub kann {{count}} Icons dieses Diagramms nicht zeichnen; sie erscheinen als Fragezeichen.',
+    asGitHubAllDrawn: 'GitHub zeichnet alle Icons dieses Diagramms.',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {
@@ -213,6 +224,20 @@ const de: Messages = {
     legendOff: 'Legende aus Exporten entfernen',
     toggleTheme: 'Dunkelmodus umschalten',
     showView: '{{name}} anzeigen',
+    groupGoTo: 'Gehe zu',
+  },
+  find: {
+    label: 'Im Diagramm suchen',
+    menu: 'Suchen…',
+    placeholder: 'Knoten und Verbindungen suchen',
+    count_one: '{{count}} Treffer',
+    count_other: '{{count}} Treffer',
+    none: 'Keine Treffer',
+    position: '{{n}} von {{total}}',
+    previous: 'Vorheriger Treffer',
+    next: 'Nächster Treffer',
+    close: 'Schließen',
+    edgeHit: '{{label}} ({{from}} → {{to}})',
   },
   panes: {
     wheelPan: 'Mausrad: Verschieben',
@@ -286,6 +311,52 @@ const de: Messages = {
     deletedEdges: '{{n}} Verbindungen gelöscht',
     pasted: '{{name}} eingefügt',
     pastedMore: '{{name}} und {{n}} weitere eingefügt',
+  },
+  templates: {
+    title: 'Mit einer Vorlage beginnen',
+    intro:
+      'Jede Vorlage ist ein angeordnetes, farbiges Diagramm zum Anpassen. Sie öffnet sich als neues, unbenanntes Dokument.',
+    cancel: 'Abbrechen',
+    items: {
+      threeTier: {
+        name: 'Dreischichtige Web-App',
+        description:
+          'CDN, WAF und Load Balancer vor zwei App-Servern, einer Datenbank und einem Cache.',
+      },
+      kubernetes: {
+        name: 'Kubernetes-Plattform',
+        description:
+          'Ein Cluster mit Namespaces und einem Gateway, verwaltete Datendienste, CI/CD und GitOps.',
+      },
+      eventDriven: {
+        name: 'Ereignisgesteuert',
+        description:
+          'Ein API-Gateway und Funktionen, verbunden über eine Queue und einen Event-Stream.',
+      },
+      dataPlatform: {
+        name: 'Datenplattform',
+        description:
+          'Change Data Capture in einen Stream, einen Data Lake und ein Data Warehouse, mit Dashboards.',
+      },
+      homelab: {
+        name: 'Homelab',
+        description:
+          'Router, Firewall und VLANs, mit einem Hypervisor-Host für selbst gehostete Dienste.',
+      },
+      hybrid: {
+        name: 'Hybrid: lokal und Cloud',
+        description:
+          'Ein Rechenzentrum, über ein Site-to-Site-VPN mit einer Cloud-Region verbunden.',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: 'Dieses Diagramm ist leer',
+    message:
+      'Beginnen Sie mit einer Vorlage, importieren Sie Ihren Infrastrukturcode oder öffnen Sie ein vorhandenes Diagramm.',
+    template: 'Mit einer Vorlage beginnen',
+    open: '.mmd-Datei öffnen',
+    hint: 'Ziehen Sie ein Symbol aus der Palette oder drücken Sie {{shortcut}}',
   },
   status: {
     saved: 'Gespeichert',

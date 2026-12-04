@@ -8,10 +8,36 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
 
 ### Added
 
+- App: six diagram templates (three-tier web app, Kubernetes platform, event-driven, data
+  platform, homelab, hybrid on-premises and cloud) under **File › New from template…** and in
+  the command palette. Each is a laid-out, colored `.mmd` file in `packages/app/src/templates/`
+  that passes `opsdraw validate --strict` in CI, and opens as a new untitled document (asking
+  first when there are unsaved changes).
+- App: an empty canvas shows a card with **Start from a template**, Import infrastructure…,
+  Open a .mmd file, and how to add a first node from the palette or Ctrl+K.
+- App: Find in diagram (Ctrl+F, ⌘F on macOS, or View › Find…) opens a search box over the
+  canvas that matches node ids, labels and connection labels, case- and accent-insensitively.
+  Enter selects and centres the first match and then the next one ("2 of 5"), Shift+Enter the
+  previous; Escape closes it and keeps the selection. The command palette also lists nodes and
+  groups under "Go to". (#7)
+- Isometric export: `renderIsometricSvg` in core, `opsdraw export --iso [--angle 0|90|180|270]`
+  in the CLI, and **Export → Isometric SVG / Isometric PNG** in the app (also in the command
+  palette). Groups are drawn as plates, nested groups stand on their parents, services are blocks
+  with the icon on the top face, and edges follow their 2D routes. Like the flat export, the
+  file embeds the diagram source and reopens as the diagram.
+- `%% @z <id> <n>` lines raise a node, or a group with its contents, by whole tiers (-8 to 8,
+  relative to the parent) in the isometric view. They are presentation like `@pos` and `@style`:
+  re-imports and the git merge driver keep them, and `opsdraw validate` warns about ids that don't
+  exist (`unknown-z`).
 - App: a context menu on the canvas (right-click, Shift+F10 or the Menu key). Nodes and
   selections get Edit label, Change icon…, Color, Move to group, Duplicate, Delete and Reveal in
   code; connections get Edit label, Arrows, Reverse, Delete and Reveal in code; the empty canvas
   gets Paste, Add…, both auto layouts and Fit diagram. Each change is one undo step.
+- App: an **As GitHub renders it** toggle in the Mermaid preview draws the diagram without icon
+  packs, as GitHub and GitLab do, and says how many icons they can't draw; the setting is kept.
+- CLI/MCP `validate`: a `multi-hop-edge` warning for edges whose ends stock Mermaid (GitHub,
+  GitLab) would place more than one grid step apart, which makes its layout unstable
+  (mermaid-js/mermaid#6166). Core exports `stockMermaidGrid` and `asGitHubRenders`.
 - App: unsaved work is kept as a draft in the browser (IndexedDB) and offered back after a crash
   or a closed tab; the status bar says whether the document is saved, unsaved but kept, or
   unsaved.
@@ -42,6 +68,8 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
 
 ### Fixed
 
+- App: groups on the canvas no longer sit inside React Flow's default group frame, which drew a
+  second border around them and a gray box behind them in dark mode.
 - Documentation described the desktop app and git merge driver as planned; they ship.
 - A flaky e2e test on macOS (shift-drag selection box starting on a node).
 

@@ -4,12 +4,15 @@ const fr: Messages = {
   app: { tagline: "L'architecture en tant que code" },
   toolbar: {
     new: 'Nouveau',
+    newFromTemplate: 'Nouveau à partir d’un modèle…',
     open: 'Ouvrir…',
     save: 'Enregistrer',
     saveAs: 'Enregistrer sous…',
     importIac: 'Importer l’infrastructure…',
     exportSvg: 'Exporter en SVG',
     exportPng: 'Exporter en PNG',
+    exportIsoSvg: 'SVG isométrique',
+    exportIsoPng: 'PNG isométrique',
     layoutRight: 'Disposition auto →',
     layoutDown: 'Disposition auto ↓',
     iconPacks: "Packs d'icônes…",
@@ -141,6 +144,14 @@ const fr: Messages = {
     githubIcons:
       "GitHub et GitLab n'affichent que les icônes intégrées (cloud, database, disk, internet, server) ; les autres y apparaissent comme des espaces réservés. Pour partager le schéma tel que vous le voyez, ajoutez un SVG exporté à côté de ce fichier.",
     useBuiltins: 'Utiliser les icônes intégrées si possible',
+    asGitHub: 'Tel que GitHub l’affiche',
+    asGitHubHint:
+      'Dessiner cet aperçu avec Mermaid standard, comme GitHub et GitLab : seulement les cinq icônes intégrées, sans pack d’icônes',
+    asGitHubReplaced_one:
+      'GitHub ne sait pas dessiner {{count}} icône de ce diagramme ; elle s’affiche comme un point d’interrogation.',
+    asGitHubReplaced_other:
+      'GitHub ne sait pas dessiner {{count}} icônes de ce diagramme ; elles s’affichent comme des points d’interrogation.',
+    asGitHubAllDrawn: 'GitHub dessine toutes les icônes de ce diagramme.',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {
@@ -213,6 +224,20 @@ const fr: Messages = {
     legendOff: 'Retirer la légende des exports',
     toggleTheme: 'Basculer le mode sombre',
     showView: 'Afficher {{name}}',
+    groupGoTo: 'Aller à',
+  },
+  find: {
+    label: 'Rechercher dans le diagramme',
+    menu: 'Rechercher…',
+    placeholder: 'Rechercher des nœuds et des connexions',
+    count_one: '{{count}} résultat',
+    count_other: '{{count}} résultats',
+    none: 'Aucun résultat',
+    position: '{{n}} sur {{total}}',
+    previous: 'Résultat précédent',
+    next: 'Résultat suivant',
+    close: 'Fermer',
+    edgeHit: '{{label}} ({{from}} → {{to}})',
   },
   panes: {
     wheelPan: 'Molette : déplacer',
@@ -286,6 +311,51 @@ const fr: Messages = {
     deletedEdges: '{{n}} connexions supprimées',
     pasted: '{{name}} collé',
     pastedMore: '{{name}} et {{n}} autres collés',
+  },
+  templates: {
+    title: 'Partir d’un modèle',
+    intro:
+      'Chaque modèle est un diagramme déjà disposé et coloré, à adapter. Il s’ouvre comme un nouveau document sans titre.',
+    cancel: 'Annuler',
+    items: {
+      threeTier: {
+        name: 'Application web à trois niveaux',
+        description:
+          'CDN, WAF et répartiteur de charge devant deux serveurs d’application, une base de données et un cache.',
+      },
+      kubernetes: {
+        name: 'Plateforme Kubernetes',
+        description:
+          'Un cluster avec des espaces de noms et une Gateway, des services de données gérés, CI/CD et GitOps.',
+      },
+      eventDriven: {
+        name: 'Événementiel',
+        description:
+          'Une passerelle API et des fonctions reliées par une file d’attente et un flux d’événements.',
+      },
+      dataPlatform: {
+        name: 'Plateforme de données',
+        description:
+          'Capture des changements vers un flux, un data lake et un entrepôt de données, avec des tableaux de bord.',
+      },
+      homelab: {
+        name: 'Homelab',
+        description:
+          'Routeur, pare-feu et VLAN, avec un hôte de virtualisation qui fait tourner des services auto-hébergés.',
+      },
+      hybrid: {
+        name: 'Hybride : sur site et cloud',
+        description: 'Un centre de données relié à une région cloud par un VPN site à site.',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: 'Ce diagramme est vide',
+    message:
+      'Partez d’un modèle, importez votre code d’infrastructure ou ouvrez un diagramme existant.',
+    template: 'Partir d’un modèle',
+    open: 'Ouvrir un fichier .mmd',
+    hint: 'Faites glisser une icône depuis la palette ou appuyez sur {{shortcut}}',
   },
   status: {
     saved: 'Enregistré',
