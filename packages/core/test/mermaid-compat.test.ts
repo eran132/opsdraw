@@ -193,6 +193,13 @@ describe('asGitHubRenders', () => {
     service storage(azure:storage-accounts)[Storage Account] in rg
 `;
 
+  it('stays fast on a long line that is not a declaration', () => {
+    const line = `service ${'A'.repeat(100_000)}`;
+    const start = performance.now();
+    expect(asGitHubRenders(line)).toEqual({ text: line, replaced: [] });
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it('swaps pack icons for the placeholder GitHub draws (#6848)', async () => {
     const { text, replaced } = asGitHubRenders(issue6848);
     expect(replaced).toEqual([

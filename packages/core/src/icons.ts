@@ -156,7 +156,7 @@ export function parseIconRef(ref: string): { prefix: string | null; name: string
  */
 const STOCK_MERMAID_ICONS = new Set<string>([...MERMAID_BUILTIN_ICONS, 'unknown', 'blank']);
 
-const ICON_DECL_RE = /^(\s*(?:group|service)\s+[A-Za-z_][\w-]*\s*\()([^)]*)(\)[^\n]*)$/;
+const ICON_DECL_RE = /^(\s*(?:group|service)\s+)([A-Za-z_][\w-]*)(\s*\()([^)]*)(\)[^\n]*)$/;
 
 export interface GitHubRendering {
   /** The source with every icon GitHub can't draw replaced by Mermaid's `unknown` icon. */
@@ -177,11 +177,11 @@ export function asGitHubRenders(source: string): GitHubRendering {
     .split('\n')
     .map((line) => {
       const m = ICON_DECL_RE.exec(line);
-      const icon = m?.[2]?.trim();
+      const icon = m?.[4]?.trim();
       if (!m || !icon || STOCK_MERMAID_ICONS.has(icon)) return line;
-      const id = /([A-Za-z_][\w-]*)\s*\($/.exec(m[1]!)![1]!;
-      replaced.push({ id, icon });
-      return `${m[1]}unknown${m[3]}`;
+      const [, head, id, open, , tail] = m;
+      replaced.push({ id: id!, icon });
+      return `${head}${id}${open}unknown${tail}`;
     })
     .join('\n');
   return { text, replaced };
