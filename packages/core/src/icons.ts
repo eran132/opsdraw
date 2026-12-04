@@ -149,3 +149,40 @@ export function parseIconRef(ref: string): { prefix: string | null; name: string
     ? { prefix: null, name: ref }
     : { prefix: ref.slice(0, i), name: ref.slice(i + 1) };
 }
+
+/**
+ * Icon names stock Mermaid draws without a registered pack: the five built-ins plus its own
+ * `unknown` (a question mark) and `blank` icons.
+ */
+const STOCK_MERMAID_ICONS = new Set<string>([...MERMAID_BUILTIN_ICONS, 'unknown', 'blank']);
+
+const ICON_DECL_RE = /^(\s*(?:group|service)\s+[A-Za-z_][\w-]*\s*\()([^)]*)(\)[^\n]*)$/;
+
+export interface GitHubRendering {
+  /** The source with every icon GitHub can't draw replaced by Mermaid's `unknown` icon. */
+  text: string;
+  /** The nodes whose icon was replaced, in file order. */
+  replaced: { id: string; icon: string }[];
+}
+
+/**
+ * Mermaid source as GitHub and GitLab draw it. They run stock Mermaid with no icon packs, so an
+ * icon such as `lucide:server` or `aws:ec2` is drawn as Mermaid's question-mark placeholder
+ * (mermaid-js/mermaid#6848). Rendering this text with the real Mermaid shows the same picture
+ * even where packs are registered. Only declaration lines change; everything else is kept as is.
+ */
+export function asGitHubRenders(source: string): GitHubRendering {
+  const replaced: GitHubRendering['replaced'] = [];
+  const text = source
+    .split('\n')
+    .map((line) => {
+      const m = ICON_DECL_RE.exec(line);
+      const icon = m?.[2]?.trim();
+      if (!m || !icon || STOCK_MERMAID_ICONS.has(icon)) return line;
+      const id = /([A-Za-z_][\w-]*)\s*\($/.exec(m[1]!)![1]!;
+      replaced.push({ id, icon });
+      return `${m[1]}unknown${m[3]}`;
+    })
+    .join('\n');
+  return { text, replaced };
+}
