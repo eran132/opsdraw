@@ -163,7 +163,8 @@ On macOS, use Cmd instead of Ctrl. Canvas shortcuts apply while the canvas has f
 | Esc                            | Cancel the connection being drawn or the label edit, then clear the selection                |
 | Right-click / Shift+F10 / Menu | Context menu of a node, selection, connection or the empty canvas                            |
 | Shift+1 / Shift+2 / Shift+0    | Fit the diagram / fit the selection / zoom to 100%                                           |
-| Ctrl+K                         | Command palette                                                                              |
+| Ctrl+F                         | Find a node, group or connection by id or label (in the code editor: its own search)         |
+| Ctrl+K                         | Command palette; type a node or group label to go to it                                      |
 | Ctrl+B                         | Show / hide the palette                                                                      |
 | Ctrl+\                         | Show / hide the code editor                                                                  |
 | Ctrl+.                         | Show / hide the properties panel                                                             |

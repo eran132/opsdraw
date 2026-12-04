@@ -1774,6 +1774,71 @@ input[aria-invalid='true'] {
   background: var(--surface-sunken);
 }
 
+/* Find in diagram (Ctrl+F): a small box at the top end of the canvas. */
+.find-box {
+  position: absolute;
+  top: var(--space-2);
+  inset-inline-end: var(--space-3);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: min(380px, calc(100% - 24px));
+  padding-inline: 10px 3px;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+  animation: pop-in var(--duration) var(--ease-out);
+}
+
+.find-box:focus-within {
+  border-color: var(--focus);
+}
+
+.find-box > input:not([type='checkbox']):not([type='file']) {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+}
+
+.find-box > input:focus-visible {
+  box-shadow: none !important;
+}
+
+.find-box .icon-button {
+  min-height: 28px;
+  width: 28px;
+  flex: none;
+}
+
+.find-count {
+  flex: none;
+  padding-inline: 4px;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.find-count.find-none {
+  color: var(--danger);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ---------- Responsive and motion ---------- */
 
 @media (max-width: 1360px) {

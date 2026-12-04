@@ -28,8 +28,11 @@ import {
   type CanvasMenuActions,
   type LabelDraft,
   type PaletteItem,
+  type RevealTarget,
   type Selection,
 } from './Canvas';
+import { FindBox } from './Find';
+import type { FindHit } from './findMatch';
 import { AboutDialog, ImportChoiceDialog, type ImportChoice } from './Dialogs';
 import { EmptyCanvas, TemplateDialog } from './TemplatePicker';
 import type { Template } from './templates/index';
@@ -132,6 +135,10 @@ export function App() {
   const [draftKept, setDraftKept] = useState(false);
   const [legend, setLegend] = useState(false);
   const [commandsOpen, setCommandsOpen] = useState(false);
+  /** Find in diagram (Ctrl+F): open, what was typed (kept for next time), and a re-focus counter. */
+  const [find, setFind] = useState({ open: false, query: '', focus: 0 });
+  /** Centres a node or connection on the canvas; set by the canvas. */
+  const reveal = useRef<((target: RevealTarget) => void) | null>(null);
   /** Center of the visible canvas in diagram coordinates, when the canvas is shown. */
   const viewCenter = useRef<() => { x: number; y: number } | null>(() => null);
   const editorView = useRef<EditorView | null>(null);
@@ -727,6 +734,31 @@ export function App() {
     },
   };
 
+  /** Selects a node or connection, as a click does, and brings it into view (Find, Go to). */
+  const goTo = useCallback((target: RevealTarget) => {
+    setView('canvas');
+    setSelection(target);
+    reveal.current?.(target);
+  }, []);
+
+  const openFind = useCallback(() => {
+    setView('canvas');
+    setCommandsOpen(false);
+    setFind((f) => ({ ...f, open: true, focus: f.focus + 1 }));
+  }, []);
+
+  /** Escape: the box goes and the keyboard is back on the canvas, with what Find selected. */
+  const closeFind = useCallback(() => {
+    setFind((f) => ({ ...f, open: false }));
+    document.querySelector<HTMLElement>('.canvas')?.focus({ preventScroll: true });
+  }, []);
+
+  const pickHit = useCallback(
+    (hit: FindHit) =>
+      goTo(hit.type === 'node' ? { type: 'node', id: hit.id } : { type: 'edge', index: hit.index }),
+    [goTo],
+  );
+
   // Narrow windows: the properties panel opens while something is selected (see panes.ts).
   useEffect(() => setAutoInspector(selection !== null), [selection]);
 
@@ -852,6 +884,15 @@ export function App() {
       run: () => void doLayout('DOWN'),
     },
     {
+      id: 'find',
+      label: t('find.label'),
+      group: actions,
+      icon: 'search',
+      shortcut: shortcut('Ctrl+F'),
+      keywords: 'find search go to node',
+      run: openFind,
+    },
+    {
       id: 'view-canvas',
       label: t('commands.showView', { name: t('view.canvas') }),
       group: actions,
@@ -952,6 +993,24 @@ export function App() {
     // addCommand only closes over t (through titleOf) and stable refs and setters.
     [titleOf],
   );
+  /** Nodes and groups of the diagram, under "Go to", once the user types. */
+  const goToGroup = t('commands.groupGoTo');
+  const paletteExtra = useMemo(
+    () => (query: string) => [
+      ...diagram.nodes
+        .filter((n) => n.kind !== 'junction')
+        .map((n): Command => ({
+          id: `goto:${n.id}`,
+          label: n.label || n.id,
+          group: goToGroup,
+          ...(n.kind === 'group' ? { icon: 'group' } : { iconRef: n.icon ?? 'lucide:box' }),
+          keywords: `${n.id} go to`,
+          run: () => goTo({ type: 'node', id: n.id }),
+        })),
+      ...searchCommands(query),
+    ],
+    [diagram, goTo, goToGroup, searchCommands],
+  );
 
   // Shortcuts. Undo/redo here covers canvas edits; the code editor keeps its own history.
   useEffect(() => {
@@ -971,6 +1030,15 @@ export function App() {
         e.preventDefault();
         if (pane === 'focus') setFocusMode(!getPanes().layout.focus);
         else togglePane(pane);
+      } else if (findKey(e)) {
+        // Taken on the canvas, the palette and with nothing focused; the code editor keeps its own
+        // search, and text fields elsewhere the browser's.
+        const target = e.target as HTMLElement;
+        if (e.defaultPrevented || target.closest('.cm-editor')) return;
+        const own = target.closest('.canvas, .pane-palette, .find-box, .command-palette');
+        if (!own && target !== document.body) return;
+        e.preventDefault();
+        openFind();
       } else if (key === 'k' && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         setCommandsOpen((open) => !open);
@@ -1018,6 +1086,7 @@ export function App() {
         onLayout={(direction) => void doLayout(direction)}
         onIconPacks={() => setPacksOpen(true)}
         onCommands={() => setCommandsOpen(true)}
+        onFind={openFind}
         onAbout={() => setAboutOpen(true)}
       />
 
@@ -1102,12 +1171,23 @@ export function App() {
                     onLabelDraft={setLabelDraft}
                     active={view === 'canvas'}
                     menuActions={menuActions}
+                    revealRef={reveal}
                   />
                   {view === 'canvas' && diagram.nodes.length === 0 && (
                     <EmptyCanvas
                       onTemplate={() => setTemplatesOpen(true)}
                       onImport={doImportIac}
                       onOpen={() => void doOpen()}
+                    />
+                  )}
+                  {find.open && view === 'canvas' && (
+                    <FindBox
+                      diagram={diagram}
+                      query={find.query}
+                      onQuery={(query) => setFind((f) => ({ ...f, query }))}
+                      onPick={pickHit}
+                      onClose={closeFind}
+                      focusKey={find.focus}
                     />
                   )}
                   {view === 'preview' && (
@@ -1162,7 +1242,7 @@ export function App() {
         <CommandPalette
           onClose={() => setCommandsOpen(false)}
           commands={commands}
-          extra={searchCommands}
+          extra={paletteExtra}
         />
       )}
     </div>
@@ -1204,6 +1284,13 @@ const PANE_COMMAND_ICONS: Record<PaneId, string> = {
   editor: 'code-xml',
   inspector: 'panel-right',
 };
+
+/** Ctrl/⌘+F, also on keyboard layouts whose F key types another letter. */
+function findKey(e: KeyboardEvent): boolean {
+  if (e.shiftKey || e.altKey) return false;
+  const key = e.key.toLowerCase();
+  return key === 'f' || (!/^[a-z]$/.test(key) && e.code === 'KeyF');
+}
 
 /**
  * Layout shortcuts: Ctrl+B palette, Ctrl+\ code editor, Ctrl+. properties, Ctrl+Shift+F focus

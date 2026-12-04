@@ -15,6 +15,11 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
   first when there are unsaved changes).
 - App: an empty canvas shows a card with **Start from a template**, Import infrastructure…,
   Open a .mmd file, and how to add a first node from the palette or Ctrl+K.
+- App: Find in diagram (Ctrl+F, ⌘F on macOS, or View › Find…) opens a search box over the
+  canvas that matches node ids, labels and connection labels, case- and accent-insensitively.
+  Enter selects and centres the first match and then the next one ("2 of 5"), Shift+Enter the
+  previous; Escape closes it and keeps the selection. The command palette also lists nodes and
+  groups under "Go to". (#7)
 - Isometric export: `renderIsometricSvg` in core, `opsdraw export --iso [--angle 0|90|180|270]`
   in the CLI, and **Export → Isometric SVG / Isometric PNG** in the app (also in the command
   palette). Groups are drawn as plates, nested groups stand on their parents, services are blocks

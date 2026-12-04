@@ -2302,6 +2302,8 @@ test.describe('undo messages', () => {
   test('messages fade after 6 seconds, unless pointed at; the save state stays', async ({
     page,
   }) => {
+    // About 24 s of it is waiting for messages to fade, too close to the default 30 s limit.
+    test.slow();
     await page.goto('/');
     await setEditorText(page, PLACED);
     await selectNode(page, 'Alpha');
@@ -3227,5 +3229,163 @@ test.describe('empty canvas and templates', () => {
     const first = (await dialog.locator('.template-card').nth(0).boundingBox())!;
     const second = (await dialog.locator('.template-card').nth(1).boundingBox())!;
     expect(first.x).toBeGreaterThan(second.x);
+  });
+});
+
+test.describe('find in diagram', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+    });
+  });
+
+  // Wider than the canvas at 75 %, so "Orders queue" starts out of view.
+  const FIND = `architecture-beta
+  group vpc(cloud)[VPC]
+  group far(cloud)[Far away]
+  service web(server)[Web] in vpc
+  service db(database)[Orders DB] in vpc
+  service queue(server)[Orders queue] in far
+  service cache(database)[מטמון הזמנות] in vpc
+  web:R -[writes]-> L:db
+  web:B -[enqueues]-> T:queue
+  %% @pos vpc 40 40 520 260
+  %% @pos web 40 60
+  %% @pos db 280 60
+  %% @pos cache 160 160
+  %% @pos far 3400 1800 320 220
+  %% @pos queue 100 80
+`;
+
+  async function openFind(page: Page) {
+    await page.goto('/');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    const chooser = page.waitForEvent('filechooser');
+    await menuAction(page, 'File', 'Open…');
+    await (
+      await chooser
+    ).setFiles({
+      name: 'find.mmd',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(FIND),
+    });
+    await expect(page.locator('.react-flow__node')).toHaveCount(6);
+    await canvasSettled(page);
+  }
+
+  const findBox = (page: Page) => page.getByRole('search', { name: 'Find in diagram' });
+  const labelField = (page: Page) =>
+    page.locator('.inspector label', { hasText: 'Label' }).locator('input');
+
+  test('Ctrl+F finds a node by label, cycles with Enter and keeps the selection on Escape', async ({
+    page,
+  }) => {
+    await openFind(page);
+    await expect(canvasNode(page, 'Orders queue')).not.toBeInViewport();
+    await canvasNode(page, 'Web').click();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+F');
+    const input = findBox(page).getByRole('searchbox', { name: 'Find in diagram' });
+    await expect(input).toBeFocused();
+    const status = findBox(page).getByRole('status');
+
+    await page.keyboard.type('orders');
+    await expect(status).toHaveText('2 matches');
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('1 of 2: Orders DB');
+    await expect(page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'db');
+    await expect(labelField(page)).toHaveValue('Orders DB');
+    await expect(input).toBeFocused();
+
+    // Enter again goes to the next match, which the view brings into sight.
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('2 of 2: Orders queue');
+    await expect(page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'queue');
+    await expect(labelField(page)).toHaveValue('Orders queue');
+    await expect(canvasNode(page, 'Orders queue')).toBeInViewport({ ratio: 0.99 });
+    // The zoom stays readable, once the 200 ms centring animation has finished.
+    await expect.poll(() => canvasZoom(page)).toBeGreaterThanOrEqual(0.75 - 0.001);
+
+    // Past the last it wraps; Shift+Enter goes back.
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('1 of 2: Orders DB');
+    await page.keyboard.press('Shift+Enter');
+    await expect(status).toHaveText('2 of 2: Orders queue');
+    await holdsStill(canvasNode(page, 'Orders queue'));
+
+    // Escape closes the box, keeps the selection, and gives the keyboard back to the canvas.
+    await page.keyboard.press('Escape');
+    await expect(findBox(page)).toHaveCount(0);
+    await expect(page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'queue');
+    await expect(page.locator('.canvas')).toBeFocused();
+
+    // A find counts as moving the view: hiding a panel does not re-fit it away.
+    await page.keyboard.press('ControlOrMeta+B');
+    await page.waitForTimeout(300);
+    await expect(canvasNode(page, 'Orders queue')).toBeInViewport();
+
+    // Escape on the canvas then clears the selection, as usual.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
+
+    // Ctrl+F again shows the last search, selected for typing over.
+    await page.keyboard.press('ControlOrMeta+F');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('orders');
+    await page.keyboard.type('zzzq');
+    await expect(status).toHaveText('No matches');
+  });
+
+  test('finds Hebrew labels and connection labels; an edge hit selects the edge', async ({
+    page,
+  }) => {
+    await openFind(page);
+    await canvasNode(page, 'Web').click();
+    await page.keyboard.press('ControlOrMeta+F');
+    const status = findBox(page).getByRole('status');
+    await page.keyboard.type('הזמנות');
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('1 of 1: מטמון הזמנות');
+    await expect(page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'cache');
+
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('ENQUEUES');
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('1 of 1: enqueues (Web → Orders queue)');
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
+    await expect(page.locator('.react-flow__edge.selected')).toHaveCount(1);
+    await expect(page.locator('.inspector h2')).toHaveText('Connection');
+    await expect(page.locator('.inspector input').first()).toHaveValue('enqueues');
+  });
+
+  test('Ctrl+F in the code editor opens its own search', async ({ page }) => {
+    await openFind(page);
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+F');
+    await expect(page.locator('.cm-search')).toBeVisible();
+    await expect(findBox(page)).toHaveCount(0);
+  });
+
+  test('View › Find… opens the box too', async ({ page }) => {
+    await openFind(page);
+    await menuAction(page, 'View', /^Find/);
+    await expect(findBox(page).getByRole('searchbox')).toBeFocused();
+    await findBox(page).getByRole('button', { name: 'Close' }).click();
+    await expect(findBox(page)).toHaveCount(0);
+  });
+
+  test('Ctrl+K lists nodes and groups under "Go to"', async ({ page }) => {
+    await openFind(page);
+    await page.locator('.statusbar').click();
+    await page.keyboard.press('ControlOrMeta+K');
+    const dialog = page.getByRole('dialog', { name: 'Command palette' });
+    await page.keyboard.type('far away');
+    await expect(dialog.locator('.command-group').first()).toHaveText('Go to');
+    await expect(dialog.getByRole('option').first()).toHaveText('Far away');
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'far');
+    await expect(labelField(page)).toHaveValue('Far away');
+    await expect(canvasNode(page, 'Far away').first()).toBeInViewport();
   });
 });
