@@ -12,6 +12,11 @@ versioned separately on npm (`mcp-v*` tags publish the server).
   selections get Edit label, Change icon…, Color, Move to group, Duplicate, Delete and Reveal in
   code; connections get Edit label, Arrows, Reverse, Delete and Reveal in code; the empty canvas
   gets Paste, Add…, both auto layouts and Fit diagram. Each change is one undo step.
+- App: an **As GitHub renders it** toggle in the Mermaid preview draws the diagram without icon
+  packs, as GitHub and GitLab do, and says how many icons they can't draw; the setting is kept.
+- CLI/MCP `validate`: a `multi-hop-edge` warning for edges whose ends stock Mermaid (GitHub,
+  GitLab) would place more than one grid step apart, which makes its layout unstable
+  (mermaid-js/mermaid#6166). Core exports `stockMermaidGrid` and `asGitHubRenders`.
 - App: unsaved work is kept as a draft in the browser (IndexedDB) and offered back after a crash
   or a closed tab; the status bar says whether the document is saved, unsaved but kept, or
   unsaved.
