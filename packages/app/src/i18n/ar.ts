@@ -369,6 +369,10 @@ const ar: Messages = {
     terraformImported: 'تم استيراد {{count}} مورد',
     downloaded: 'تم تنزيل {{name}}',
     laidOut: 'تم تطبيق التخطيط التلقائي',
+    layingOut_one: 'جارٍ تخطيط عقدة واحدة…',
+    layingOut_other: 'جارٍ تخطيط {{count}} عقدة…',
+    layoutStale: 'تم تجاهل التخطيط التلقائي: تغيّر المخطط أثناء تشغيله',
+    layoutFailed: 'فشل التخطيط التلقائي: {{message}}',
     undo: 'تراجع',
   },
 };

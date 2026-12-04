@@ -13,6 +13,8 @@ export interface Command {
   shortcut?: string;
   /** Extra words that match, e.g. the English name in other languages. */
   keywords?: string;
+  /** Listed but can't be run right now (an auto layout while one runs). */
+  disabled?: boolean;
   run(): void;
 }
 
@@ -96,7 +98,7 @@ export function CommandPalette({ onClose, commands, extra }: Props) {
   }, [current, results]);
 
   const run = (c: Command | undefined) => {
-    if (!c) return;
+    if (!c || c.disabled) return;
     onClose();
     c.run();
   };
@@ -162,6 +164,7 @@ export function CommandPalette({ onClose, commands, extra }: Props) {
                 data-index={i}
                 role="option"
                 aria-selected={i === current}
+                aria-disabled={c.disabled || undefined}
                 className="command-option"
                 onMouseMove={() => i !== current && setActive(i)}
                 onClick={() => run(c)}

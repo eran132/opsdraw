@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Spinner } from './Icon';
 
 /** How long a transient message stays (paused while the pointer or focus is on it). */
 export const NOTICE_MS = 6000;
@@ -17,6 +18,8 @@ export interface Notice {
 interface Props {
   /** Where the document stands (Saved, Unsaved, ...); always shown. */
   saveState: string;
+  /** Work in progress (an auto layout), shown with a spinner until it is done. */
+  busy?: string | null;
   notice: Notice | null;
   onUndo(): void;
   /** The message timed out. */
@@ -27,7 +30,7 @@ interface Props {
  * The status bar: the save state, which stays, and one transient message at a time, which fades
  * after NOTICE_MS unless the pointer or the keyboard focus is on it.
  */
-export function StatusBar({ saveState, notice, onUndo, onExpire }: Props) {
+export function StatusBar({ saveState, busy, notice, onUndo, onExpire }: Props) {
   const { t } = useTranslation();
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [leaving, setLeaving] = useState(false);
@@ -59,6 +62,13 @@ export function StatusBar({ saveState, notice, onUndo, onExpire }: Props) {
     <footer className="statusbar">
       <span role="status" className="status-text">
         {saveState}
+        {busy && (
+          <span className="status-busy" data-testid="status-busy">
+            {saveState && <span aria-hidden="true"> · </span>}
+            <Spinner size={14} />
+            {busy}
+          </span>
+        )}
         {notice && (
           <span
             key={notice.id}

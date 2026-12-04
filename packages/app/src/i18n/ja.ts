@@ -377,6 +377,10 @@ const ja: Messages = {
     terraformImported: '{{count}} 個のリソースをインポートしました',
     downloaded: '{{name}} をダウンロードしました',
     laidOut: '自動レイアウトを適用しました',
+    layingOut_one: '{{count}} 個のノードをレイアウト中…',
+    layingOut_other: '{{count}} 個のノードをレイアウト中…',
+    layoutStale: 'レイアウト中に図が変更されたため、自動レイアウトを破棄しました',
+    layoutFailed: '自動レイアウトに失敗しました: {{message}}',
     undo: '元に戻す',
   },
 };

@@ -279,7 +279,7 @@ server.registerTool(
   {
     title: 'Auto layout',
     description:
-      'Re-lay out the whole diagram with ELK (layered, groups nested) and re-pick edge sides from the result. Replaces all stored positions.',
+      'Re-lay out the whole diagram with ELK (layered, groups nested) and re-pick edge sides from the result. A layout far longer than 16:10 wraps its top-level groups into rows (RIGHT) or columns (DOWN). Replaces all stored positions.',
     inputSchema: { path: pathArg, direction: directionArg },
     annotations: writes({ destructive: true, idempotent: true }),
   },

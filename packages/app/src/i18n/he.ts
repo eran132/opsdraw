@@ -360,6 +360,10 @@ const he: Messages = {
     terraformImported: 'יובאו {{count}} משאבים',
     downloaded: '{{name}} הורד',
     laidOut: 'הפריסה האוטומטית הוחלה',
+    layingOut_one: 'פורס צומת אחד…',
+    layingOut_other: 'פורס {{count}} צמתים…',
+    layoutStale: 'הפריסה האוטומטית בוטלה: התרשים השתנה בזמן שרצה',
+    layoutFailed: 'הפריסה האוטומטית נכשלה: {{message}}',
     undo: 'ביטול פעולה',
   },
 };
