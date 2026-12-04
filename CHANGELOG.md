@@ -8,6 +8,15 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
 
 ### Added
 
+- App: auto layout shows that it is working. The → and ↓ buttons wait (the running one with a
+  spinner, a still hourglass with reduced motion) and the status bar says "Laying out 500
+  nodes…"; the context menu and command palette entries wait too, and a second request is
+  ignored. Typing goes on meanwhile; if the text changes before the layout finishes, the stale
+  result is dropped instead of overwriting the edits. A failed layout says so.
+- Core: auto layout wraps a very long result. Top-level groups and ungrouped nodes are packed
+  into rows (→) or columns (↓) so the diagram keeps roughly the stage's aspect ratio (16:10 in
+  the CLI and MCP server) instead of one 60,000 px strip; edge sides are kept and edges between
+  rows get new `%% @route` lines. Diagrams that already fit are laid out as before.
 - App: a context menu on the canvas (right-click, Shift+F10 or the Menu key). Nodes and
   selections get Edit label, Change icon…, Color, Move to group, Duplicate, Delete and Reveal in
   code; connections get Edit label, Arrows, Reverse, Delete and Reveal in code; the empty canvas
