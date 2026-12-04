@@ -26,6 +26,7 @@ interface Props {
   legend: boolean;
   onLegend(on: boolean): void;
   onNew(): void;
+  onNewFromTemplate(): void;
   onOpen(): void;
   onSave(as: boolean): void;
   /** "Save", or "Download .mmd" when saving can only download a copy. */
@@ -58,6 +59,12 @@ export function AppBar(p: Props) {
           label={t('toolbar.file')}
           entries={[
             { id: 'new', label: t('toolbar.new'), icon: 'file-plus', onSelect: p.onNew },
+            {
+              id: 'new-template',
+              label: t('toolbar.newFromTemplate'),
+              icon: 'layout-template',
+              onSelect: p.onNewFromTemplate,
+            },
             {
               id: 'open',
               label: t('toolbar.open'),

@@ -987,17 +987,24 @@ test.describe('app bar, command palette and theme', () => {
     await expect(fileMenu).toBeVisible();
     await expect(file).toHaveAttribute('aria-expanded', 'true');
     const items = fileMenu.getByRole('menuitem');
-    await expect(items).toHaveText(['New', /Open…/, /Save/, /Save as…/, 'Import infrastructure…']);
+    await expect(items).toHaveText([
+      'New',
+      'New from template…',
+      /Open…/,
+      /Save/,
+      /Save as…/,
+      'Import infrastructure…',
+    ]);
     await expect(items.nth(0)).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(items.nth(1)).toBeFocused();
     await page.keyboard.press('End');
-    await expect(items.nth(4)).toBeFocused();
+    await expect(items.nth(5)).toBeFocused();
     // Wraps around, and Home goes back to the top.
     await page.keyboard.press('ArrowDown');
     await expect(items.nth(0)).toBeFocused();
     await page.keyboard.press('ArrowUp');
-    await expect(items.nth(4)).toBeFocused();
+    await expect(items.nth(5)).toBeFocused();
     await page.keyboard.press('Home');
     await expect(items.nth(0)).toBeFocused();
     // A letter jumps to the next item starting with it.
@@ -2460,6 +2467,7 @@ test.describe('saving by download', () => {
     const file = await openMenu(page, 'File');
     await expect(file.getByRole('menuitem')).toHaveText([
       'New',
+      'New from template…',
       /Open…/,
       /Download \.mmd/,
       /Save as…/,
@@ -2913,5 +2921,214 @@ test.describe('context menu', () => {
     const size = page.viewportSize()!;
     expect(box.x + box.width).toBeLessThanOrEqual(size.width);
     expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+  });
+});
+
+test.describe('empty canvas and templates', () => {
+  const card = (page: Page) => page.locator('.empty-card');
+  const picker = (page: Page) => page.getByRole('dialog', { name: 'Start from a template' });
+  /** Templates and a node each one draws, by the name the picker shows. */
+  const TEMPLATE_NODES: [string, string, string][] = [
+    ['Three-tier web app', 'App server 1', 'title: Three-tier web application'],
+    ['Kubernetes platform', 'GitOps controller', 'title: Kubernetes platform'],
+    ['Event-driven', 'Orders queue', 'title: Event-driven serverless application'],
+    ['Data platform', 'Data warehouse', 'title: Data platform'],
+    ['Homelab', 'Reverse proxy', 'title: Homelab'],
+    ['Hybrid on-prem and cloud', 'Kubernetes cluster', 'title: Hybrid on-premises and cloud'],
+  ];
+
+  test.beforeEach(async ({ page }) => {
+    // The <input type=file> path, so Playwright can choose files.
+    await page.addInitScript(() => {
+      delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+    });
+  });
+
+  test('the demo opens on the sample; File › New shows the empty-canvas card', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.react-flow__node')).toHaveCount(9);
+    await expect(card(page)).toHaveCount(0);
+    await menuAction(page, 'File', 'New');
+    await expect(card(page)).toBeVisible();
+    await expect(card(page)).toContainText('This diagram is empty');
+    await expect(card(page)).toContainText('Drag an icon from the palette or press Ctrl+K');
+    const buttons = card(page).getByRole('button');
+    await expect(buttons).toHaveText([
+      'Start from a template',
+      'Import infrastructure…',
+      'Open a .mmd file',
+    ]);
+    await expect(buttons.first()).toHaveClass(/primary/);
+    // Adding a node by hand takes the card away; deleting it brings it back.
+    await page.locator('.palette .tile[title="Server"]').click();
+    await expect(page.locator('.react-flow__node')).toHaveCount(1);
+    await expect(card(page)).toHaveCount(0);
+    await selectNode(page, 'Server');
+    await page.keyboard.press('Delete');
+    await expect(page.locator('.react-flow__node')).toHaveCount(0);
+    await expect(card(page)).toBeVisible();
+  });
+
+  test('the card does not show over the Mermaid preview', async ({ page }) => {
+    await page.goto('/');
+    await menuAction(page, 'File', 'New');
+    await expect(card(page)).toBeVisible();
+    await page.getByRole('tab', { name: 'Mermaid preview' }).click();
+    await expect(card(page)).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Canvas' }).click();
+    await expect(card(page)).toBeVisible();
+  });
+
+  test('Open a .mmd file on the card opens a file', async ({ page }) => {
+    await page.goto('/');
+    await menuAction(page, 'File', 'New');
+    const chooser = page.waitForEvent('filechooser');
+    await card(page).getByRole('button', { name: 'Open a .mmd file' }).click();
+    await (
+      await chooser
+    ).setFiles({ name: 'plain.mmd', mimeType: 'text/plain', buffer: Buffer.from(SIMPLE) });
+    await expect(page.locator('.file-name')).toHaveText('plain.mmd');
+    await expect(canvasNode(page, 'Orders DB')).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test('Import infrastructure… on the card imports straight away', async ({ page }) => {
+    await page.goto('/');
+    await menuAction(page, 'File', 'New');
+    const chooser = page.waitForEvent('filechooser');
+    await card(page).getByRole('button', { name: 'Import infrastructure…' }).click();
+    await (await chooser).setFiles(TERRAFORM);
+    await expect(page.locator('.react-flow__node')).toHaveCount(5);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test('the picker shows six templates with a name, a description and a preview', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await menuAction(page, 'File', 'New');
+    await card(page).getByRole('button', { name: 'Start from a template' }).click();
+    const dialog = picker(page);
+    await expect(dialog).toBeVisible();
+    const cards = dialog.locator('.template-card');
+    await expect(cards).toHaveCount(6);
+    await expect(dialog.locator('.template-name')).toHaveText(TEMPLATE_NODES.map(([n]) => n));
+    for (const description of await dialog.locator('.template-description').allTextContents())
+      expect(description.length).toBeGreaterThan(20);
+    const previews = dialog.locator('img.template-preview');
+    await expect(previews).toHaveCount(6);
+    for (const img of await previews.all()) {
+      await expect(img).toHaveAttribute('src', /^data:image\/svg\+xml/);
+      // Decoded: the SVG is a valid image.
+      await expect
+        .poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth))
+        .toBeGreaterThan(100);
+    }
+    // Cancel and Escape close it and leave the document alone.
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(card(page)).toBeVisible();
+  });
+
+  for (const [name, node, title] of TEMPLATE_NODES) {
+    test(`picking "${name}" loads it as a new untitled document`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto('/');
+      await menuAction(page, 'File', 'New from template…');
+      await picker(page).locator('.template-card', { hasText: name }).click();
+      await expect(picker(page)).toBeHidden();
+      await expect(canvasNode(page, node).first()).toBeVisible();
+      await expect(page.locator('.cm-content')).toContainText(title);
+      await expect(page.locator('.cm-content')).toContainText('%% @pos');
+      await expect(page.locator('.file-name')).toHaveText('untitled.mmd');
+      // Nothing to save yet, so no unsaved dot.
+      await expect(page).toHaveTitle(/^untitled\.mmd/);
+      await expect(card(page)).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('the command palette opens the picker, and the real Mermaid renderer draws a template', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.keyboard.press('ControlOrMeta+K');
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await palette.getByRole('combobox').fill('template');
+    await expect(palette.getByRole('option').first()).toHaveText(/New from template…/);
+    await page.keyboard.press('Enter');
+    await expect(picker(page)).toBeVisible();
+    await picker(page).locator('.template-card', { hasText: 'Homelab' }).click();
+    await expect(canvasNode(page, 'Reverse proxy')).toBeVisible();
+    await page.getByRole('tab', { name: 'Mermaid preview' }).click();
+    await expect(page.locator('.preview svg').first()).toBeVisible();
+    await expect(page.locator('.preview')).toContainText('Reverse proxy');
+  });
+
+  test('with unsaved changes it asks first; declining keeps the work', async ({ page }) => {
+    await page.goto('/');
+    await setEditorText(page, SIMPLE);
+    await expect(page).toHaveTitle(/^• /);
+    await menuAction(page, 'File', 'New from template…');
+    let asked = '';
+    page.once('dialog', (d) => {
+      asked = d.message();
+      void d.dismiss();
+    });
+    await picker(page).locator('.template-card', { hasText: 'Data platform' }).click();
+    await expect.poll(() => asked).toMatch(/^Discard unsaved changes to untitled\.mmd\?/);
+    // Still asking which template: the picker stays, and the work is untouched.
+    await expect(picker(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(picker(page)).toBeHidden();
+    await expect(page.locator('.react-flow__node')).toHaveCount(3);
+    await expect(page.locator('.cm-content')).toContainText('Orders DB');
+
+    // Accepting replaces it.
+    await menuAction(page, 'File', 'New from template…');
+    page.once('dialog', (d) => void d.accept());
+    await picker(page).locator('.template-card', { hasText: 'Data platform' }).click();
+    await expect(canvasNode(page, 'Data warehouse')).toBeVisible();
+    await expect(page.locator('.cm-content')).not.toContainText('Orders DB');
+  });
+
+  test('a template never writes to the open file', async ({ page }) => {
+    await page.goto('/');
+    const open = page.waitForEvent('filechooser');
+    await menuAction(page, 'File', 'Open…');
+    await (
+      await open
+    ).setFiles({ name: 'plain.mmd', mimeType: 'text/plain', buffer: Buffer.from(SIMPLE) });
+    await expect(page.locator('.file-name')).toHaveText('plain.mmd');
+    // No unsaved changes: no question.
+    let asked = false;
+    page.on('dialog', (d) => {
+      asked = true;
+      void d.dismiss();
+    });
+    await menuAction(page, 'File', 'New from template…');
+    await picker(page).locator('.template-card', { hasText: 'Event-driven' }).click();
+    await expect(canvasNode(page, 'Orders queue')).toBeVisible();
+    await expect(page.locator('.file-name')).toHaveText('untitled.mmd');
+    expect(asked).toBe(false);
+  });
+
+  test('the card and the picker follow right-to-left layouts', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('opsdraw:language', 'he'));
+    await page.goto('/');
+    await expect(page.locator('.app')).toHaveAttribute('dir', 'rtl');
+    await page.locator('.appbar-start button').first().click();
+    await page.getByRole('menuitem').first().click();
+    await expect(card(page)).toBeVisible();
+    await expect(card(page).getByRole('button').first()).toHaveText('התחלה מתבנית');
+    await card(page).getByRole('button').first().click();
+    const dialog = page.getByRole('dialog', { name: 'התחלה מתבנית' });
+    await expect(dialog.locator('.template-card')).toHaveCount(6);
+    // The first card sits at the right in a right-to-left grid.
+    const first = (await dialog.locator('.template-card').nth(0).boundingBox())!;
+    const second = (await dialog.locator('.template-card').nth(1).boundingBox())!;
+    expect(first.x).toBeGreaterThan(second.x);
   });
 });

@@ -1812,6 +1812,116 @@ button.link-button:hover:not(:disabled) {
   width: min(440px, calc(100vw - 32px));
 }
 
+.dialog-lg {
+  width: min(880px, calc(100vw - 32px));
+}
+
+/* ---------- Templates (File › New from template, UX-DECISIONS D10) ---------- */
+
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A card, not a toolbar button: left-aligned text that wraps under its preview. */
+.template-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border-color: var(--border-subtle);
+  border-radius: var(--radius-lg);
+  text-align: start;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.template-card:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.template-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: contain;
+  margin-bottom: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.template-name {
+  padding: 0 var(--space-1);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.template-description {
+  padding: 0 var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+/* ---------- Empty canvas (UX-DECISIONS D9) ---------- */
+
+/* Over the canvas but not in its way: only the card itself takes clicks. */
+.empty-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  pointer-events: none;
+}
+
+.empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  width: min(380px, 100%);
+  padding: var(--space-6);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-2);
+  text-align: center;
+  pointer-events: auto;
+}
+
+.empty-card h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.empty-card p {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.empty-card-secondary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.empty-card .empty-card-hint {
+  font-size: var(--text-sm);
+}
+
 .about-title {
   display: flex;
   align-items: center;
