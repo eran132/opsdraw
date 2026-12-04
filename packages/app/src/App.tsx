@@ -13,6 +13,7 @@ import {
   makeId,
   parseMermaid,
   renderDiagramSvg,
+  renderIsometricSvg,
   repickMovedSides,
   serializeArchitecture,
   type ArchNode,
@@ -41,7 +42,7 @@ import { resolveIcon, searchIcons } from './icons';
 import { layoutDiagram } from './layout';
 import { PackDialog } from './PackDialog';
 import { LANGUAGES, chooseLanguage, isRtlLanguage } from './i18n';
-import { AppBar, THEME_ICONS } from './AppBar';
+import { AppBar, THEME_ICONS, type ExportKind } from './AppBar';
 import { CommandPalette, type Command } from './CommandPalette';
 import { shortcut } from './Menu';
 import { UiIcon } from './Icon';
@@ -602,18 +603,21 @@ export function App() {
   /**
    * Exports are drawn from the canvas geometry, so they match what you see (Mermaid's own
    * renderer ignores stored positions). Both formats embed the source and can be reopened.
+   * The isometric exports are drawn from the same geometry, in 2.5D.
    */
-  async function doExport(kind: 'svg' | 'png') {
-    const base = fileName.replace(/\.(mmd|mermaid|md)$/i, '');
-    const theme = kind === 'svg' ? 'auto' : 'light';
+  async function doExport(kind: ExportKind) {
+    const iso = kind === 'iso-svg' || kind === 'iso-png';
+    const asSvg = kind === 'svg' || kind === 'iso-svg';
+    const base = fileName.replace(/\.(mmd|mermaid|md)$/i, '') + (iso ? '-iso' : '');
     const current = flushParse() ?? diagram;
-    const svg = renderDiagramSvg(current, {
+    const options = {
       resolveIcon,
-      theme,
+      theme: asSvg ? ('auto' as const) : ('light' as const),
       legend,
       legendTitle: t('toolbar.legend'),
-    });
-    if (kind === 'svg') download(new Blob([svg], { type: 'image/svg+xml' }), `${base}.svg`);
+    };
+    const svg = iso ? renderIsometricSvg(current, options) : renderDiagramSvg(current, options);
+    if (asSvg) download(new Blob([svg], { type: 'image/svg+xml' }), `${base}.svg`);
     else download(await svgToPngWithSource(svg, serializeArchitecture(current)), `${base}.png`);
   }
 
@@ -781,6 +785,22 @@ export function App() {
       icon: 'file-image',
       keywords: 'export png',
       run: () => void doExport('png'),
+    },
+    {
+      id: 'export-iso-svg',
+      label: t('toolbar.exportIsoSvg'),
+      group: actions,
+      icon: 'file-code',
+      keywords: 'export isometric svg 3d 2.5d',
+      run: () => void doExport('iso-svg'),
+    },
+    {
+      id: 'export-iso-png',
+      label: t('toolbar.exportIsoPng'),
+      group: actions,
+      icon: 'file-image',
+      keywords: 'export isometric png 3d 2.5d',
+      run: () => void doExport('iso-png'),
     },
     {
       id: 'legend',

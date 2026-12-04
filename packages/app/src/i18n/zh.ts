@@ -10,6 +10,8 @@ const zh: Messages = {
     importIac: '导入基础设施…',
     exportSvg: '导出 SVG',
     exportPng: '导出 PNG',
+    exportIsoSvg: '等轴测 SVG',
+    exportIsoPng: '等轴测 PNG',
     layoutRight: '自动布局 →',
     layoutDown: '自动布局 ↓',
     iconPacks: '图标包…',

@@ -10,6 +10,8 @@ const he: Messages = {
     importIac: 'ייבוא תשתית…',
     exportSvg: 'ייצוא SVG',
     exportPng: 'ייצוא PNG',
+    exportIsoSvg: 'SVG איזומטרי',
+    exportIsoPng: 'PNG איזומטרי',
     layoutRight: 'פריסה אוטומטית →',
     layoutDown: 'פריסה אוטומטית ↓',
     iconPacks: 'חבילות אייקונים…',
