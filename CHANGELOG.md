@@ -17,6 +17,15 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
   into rows (→) or columns (↓) so the diagram keeps roughly the stage's aspect ratio (16:10 in
   the CLI and MCP server) instead of one 60,000 px strip; edge sides are kept and edges between
   rows get new `%% @route` lines. Diagrams that already fit are laid out as before.
+- App: a **Problems** panel under the code editor lists parse errors, warnings and info from
+  the same checks as `opsdraw validate`, with a count badge, Diagram and GitHub groups, and a
+  one-click fix for unknown icons ("Use lucide:server", undoable in the editor). A row jumps to its
+  line; the editor marks the same lines in its gutter with a squiggle, and nodes with a warning get
+  an amber corner badge with the message as a tooltip. Lint runs in a Web Worker after each parse.
+- App: while the text has parse errors, the canvas keeps the last valid diagram at 60 % opacity
+  under a "Showing the last valid version · 1 problem" badge that jumps to the first error.
+  The dimmed canvas is read-only (selection, pan and zoom still work), so no edit can write the
+  old diagram over the text being fixed.
 - App: selection is linked between the code editor and the canvas. Selecting nodes or a
   connection marks their statement lines with a bar and dims their `@pos`, `@style` and `@route`
   lines, scrolling the editor only when the line is out of view and the editor is not in use;

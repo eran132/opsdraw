@@ -57,6 +57,8 @@
   --group-border: oklch(70% 0.09 262);
   --warn-bg: oklch(97% 0.045 90);
   --warn-border: oklch(85% 0.11 88);
+  /* Amber for warning icons and badges; text on --warn-bg stays --text. */
+  --warn: oklch(64% 0.15 65);
   --info-bg: var(--blue-1);
   --info-border: var(--blue-2);
   --backdrop: oklch(20% 0.02 260 / 0.35);
@@ -136,6 +138,7 @@
     --group-border: oklch(50% 0.08 262);
     --warn-bg: oklch(30% 0.05 85);
     --warn-border: oklch(45% 0.08 85);
+    --warn: oklch(80% 0.14 78);
     --info-bg: var(--blue-dark-1);
     --info-border: oklch(40% 0.1 264);
     --backdrop: oklch(5% 0 0 / 0.55);
@@ -177,6 +180,7 @@
   --group-border: oklch(50% 0.08 262);
   --warn-bg: oklch(30% 0.05 85);
   --warn-border: oklch(45% 0.08 85);
+  --warn: oklch(80% 0.14 78);
   --info-bg: var(--blue-dark-1);
   --info-border: oklch(40% 0.1 264);
   --backdrop: oklch(5% 0 0 / 0.55);
@@ -1181,22 +1185,228 @@ input[aria-invalid='true'] {
   background: color-mix(in oklch, var(--accent) 6%, transparent);
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Problems panel under the code editor (D27). */
 .problems {
-  max-height: 30%;
-  overflow: auto;
-  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  max-height: 50%;
+  min-height: 0;
   border-top: 1px solid var(--border-subtle);
+  background: var(--surface-sunken);
+  font-size: var(--text-sm);
+}
+
+.problems [data-severity='error'] {
+  --severity: var(--danger);
+}
+
+.problems [data-severity='warning'] {
+  --severity: var(--warn);
+}
+
+.problems [data-severity='info'] {
+  --severity: var(--text-muted);
+}
+
+button.problems-header {
+  flex: none;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+button.problems-header:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+[dir='rtl'] .problems-header[aria-expanded='false'] .ui-icon {
+  transform: scaleX(-1);
+}
+
+.count-badge {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--severity);
+  color: var(--surface);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  text-align: center;
+  letter-spacing: 0;
+}
+
+.problems-summary {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  letter-spacing: 0;
+}
+
+.problems-summary-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.problems-summary-item .ui-icon,
+.problem-icon {
+  color: var(--severity);
+}
+
+.problems-list {
+  overflow: auto;
+  padding-bottom: 4px;
+}
+
+.problems-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problems-category {
+  padding: 6px var(--space-3) 2px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--text-muted);
+}
+
+.problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding-inline-end: var(--space-2);
+}
+
+button.problem-go {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 26px;
+  padding: 5px var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--text-sm);
+  font-weight: normal;
+  text-align: start;
+  white-space: normal;
+}
+
+button.problem-go:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+button.problem-go[aria-disabled='true'] {
+  cursor: default;
+}
+
+.problem-icon {
+  flex: none;
+}
+
+.problem-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.problem-line {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+button.problem-fix {
+  flex: none;
+  margin-top: 2px;
+  gap: 4px;
+}
+
+.problems-more {
+  margin: 4px var(--space-3) 0;
+}
+
+/* The last valid diagram, shown while the text does not parse (D24). */
+.stage-body[data-stale] .canvas {
+  opacity: 0.6;
+}
+
+/* While it is dimmed the canvas is read-only: no group resize handles. */
+.canvas[data-readonly] .react-flow__resize-control {
+  display: none;
+}
+
+.pane > .inspector-lock {
+  flex: none;
+  margin: 0;
+  padding: 6px var(--space-3);
+  border-bottom: 1px solid var(--danger);
   background: var(--danger-subtle);
   font-size: var(--text-sm);
 }
 
-.problems strong {
+.inspector-fieldset {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.inspector-fieldset > .inspector {
+  flex: 1;
+  min-height: 0;
+}
+
+.inspector-fieldset:disabled > .inspector {
+  opacity: 0.6;
+}
+
+button.stale-badge {
+  min-width: 0;
+  flex-shrink: 1;
+  gap: 6px;
+  margin-inline-start: var(--space-2);
+  background: var(--danger-subtle);
+  border-color: var(--danger);
+  color: var(--text);
+}
+
+button.stale-badge .ui-icon {
   color: var(--danger);
 }
 
-.problems ul {
-  margin: 4px 0 0;
-  padding-inline-start: 16px;
+.stale-badge-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .banner {
@@ -2149,4 +2359,42 @@ button.link-button:hover:not(:disabled) {
 .edge-label-editor .label-input {
   width: 160px;
   font-size: var(--text-xs);
+}
+
+/* Warning badge in a node's corner (D27); out of the flow, so the node measures the same. */
+.node-problem[data-tooltip] {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background: var(--warn);
+  color: var(--gray-15);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+/* A node with its badge hovered rises above its neighbours, so they don't cover the tooltip. */
+.react-flow__node:has(.node-problem:hover) {
+  z-index: 1000 !important;
+}
+
+/* The canvas is zoomed; the tooltip divides by the zoom to keep its on-screen size. */
+.node-problem[data-tooltip]:hover::after,
+[dir='rtl'] .node-problem[data-tooltip]:hover::after {
+  top: calc(100% + 6px / var(--zoom, 1));
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(280px / var(--zoom, 1));
+  padding: calc(4px / var(--zoom, 1)) calc(8px / var(--zoom, 1));
+  border-radius: calc(6px / var(--zoom, 1));
+  font-size: calc(12px / var(--zoom, 1));
+  line-height: 1.35;
+  white-space: pre-line;
+  text-align: start;
+  font-weight: normal;
 }

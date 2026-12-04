@@ -39,13 +39,16 @@ import { AboutDialog, ImportChoiceDialog, type ImportChoice } from './Dialogs';
 import { EmptyCanvas, TemplateDialog } from './TemplatePicker';
 import type { Template } from './templates/index';
 import { StatusBar, type Notice } from './StatusBar';
-import { Editor } from './Editor';
+import { Editor, selectLine } from './Editor';
 import { Inspector } from './Inspector';
 import { Palette, useIconTitle } from './Palette';
 import { storage } from './storage';
 import { Preview } from './Preview';
 import { StageBoundary } from './StageBoundary';
 import { resolveIcon, searchIcons } from './icons';
+import { nodeProblems, parseProblems, type Problem } from './problems';
+import { lintInBackground } from './lint';
+import { NodeProblemsContext } from './nodes';
 import { layoutDiagram } from './layout';
 import { PackDialog } from './PackDialog';
 import { LANGUAGES, chooseLanguage, isRtlLanguage } from './i18n';
@@ -105,6 +108,8 @@ export function App() {
   const [text, setTextState] = useState(SAMPLE);
   const [diagram, setDiagram] = useState<Diagram>(() => parseMermaid(SAMPLE).diagram);
   const [errors, setErrors] = useState<ParseError[]>([]);
+  /** The text `diagram` was parsed from, for the line numbers of its lint issues. */
+  const [diagramSource, setDiagramSource] = useState(SAMPLE);
   const [isFlowchart, setIsFlowchart] = useState(false);
   const [fileName, setFileName] = useState(t('file.untitled'));
   const [savedText, setSavedText] = useState(SAMPLE);
@@ -175,6 +180,8 @@ export function App() {
   const parseTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Typed text the canvas has not caught up with yet. */
   const unparsed = useRef<string | null>(null);
+  /** The text has parse errors, so the canvas shows its last valid version, read-only (D24). */
+  const broken = useRef(false);
 
   /**
    * Text is the source of truth; the canvas follows the last version that parsed cleanly.
@@ -186,8 +193,10 @@ export function App() {
     const result = parseMermaid(next);
     setIsFlowchart(result.kind === 'flowchart');
     setErrors(result.errors);
+    broken.current = result.kind !== 'flowchart' && result.errors.length > 0;
     if (result.kind !== 'architecture' || result.errors.length) return undefined;
     setDiagram(result.diagram);
+    setDiagramSource(next);
     return result.diagram;
   }, []);
 
@@ -220,6 +229,31 @@ export function App() {
 
   useEffect(() => () => clearTimeout(parseTimer.current), []);
 
+  // Problems (D27): the parse errors, or once the text parses, `opsdraw validate`'s lint issues.
+  // Lint follows the debounced parse and runs in a worker, so typing never waits for it.
+  const [lintIssues, setLintIssues] = useState<Problem[]>([]);
+  useEffect(() => {
+    if (errors.length || isFlowchart) return;
+    let current = true;
+    void lintInBackground(diagram, diagramSource).then((found) => {
+      if (current && found) setLintIssues(found);
+    });
+    return () => {
+      current = false;
+    };
+  }, [diagram, diagramSource, errors.length, isFlowchart]);
+  const problems = useMemo(
+    () => (isFlowchart ? [] : errors.length ? parseProblems(errors) : lintIssues),
+    [isFlowchart, errors, lintIssues],
+  );
+  // The badges keep their identity while their messages stay the same, so the nodes don't
+  // re-render on every parse.
+  const badges = useMemo(() => nodeProblems(problems), [problems]);
+  const badgesKey = JSON.stringify([...badges]);
+  const nodeBadges = useMemo(() => badges, [badgesKey]);
+  /** The canvas shows the last valid version while the text does not parse (D24). */
+  const stale = errors.length > 0 && !isFlowchart;
+
   /** Makes the diagram the document, as one undo step; returns its text. */
   const applyDiagram = useCallback((d: Diagram): string => {
     // The diagram's text replaces whatever was typed, so a pending parse is moot.
@@ -229,8 +263,10 @@ export function App() {
     redo.current = [];
     setDiagram(d);
     setErrors([]);
+    broken.current = false;
     setIsFlowchart(false);
     const next = serializeArchitecture(d);
+    setDiagramSource(next);
     setTextState(next);
     textRef.current = next;
     return next;
@@ -270,8 +306,19 @@ export function App() {
    * resize), edges with a moved end get their sides re-picked, so lined-up nodes get a straight
    * edge, and routes that no longer fit are dropped.
    */
+  /**
+   * True, with a status message saying why, while the text does not parse: an edit would write
+   * the last valid diagram back over what was typed. Typing still waiting for its parse counts.
+   */
+  const readOnlyNow = useCallback(() => {
+    flushParse();
+    if (broken.current) flash(t('problems.readOnly'));
+    return broken.current;
+  }, [flash, flushParse, t]);
+
   const editDiagram = useCallback(
     (d: Diagram, action?: CanvasAction) => {
+      if (readOnlyNow()) return;
       const before = diagramRef.current;
       const next = repickMovedSides(before, d);
       const after = applyDiagram(next);
@@ -279,7 +326,7 @@ export function App() {
       const message = changeNotice(before, next, action, t);
       if (message) flash(message, after);
     },
-    [applyDiagram, flash, t],
+    [applyDiagram, flash, readOnlyNow, t],
   );
 
   /**
@@ -625,7 +672,7 @@ export function App() {
    * layout finishes, its result is dropped rather than written over the newer edits.
    */
   async function doLayout(direction: LayoutDirection) {
-    if (layoutRunning.current) return;
+    if (layoutRunning.current || readOnlyNow()) return;
     const current = flushParse() ?? diagram;
     const started = textRef.current;
     layoutRunning.current = true;
@@ -677,7 +724,7 @@ export function App() {
   }
 
   const pickIcon = (icon: string) => {
-    if (selection?.type !== 'node') return;
+    if (selection?.type !== 'node' || readOnlyNow()) return;
     const node = diagram.nodes.find((n) => n.id === selection.id);
     if (!node || node.kind === 'junction') return;
     applyDiagram({
@@ -688,6 +735,7 @@ export function App() {
 
   /** Adds a node in the middle of the visible canvas and selects it. */
   function addNode(item: PaletteItem) {
+    if (readOnlyNow()) return;
     const current = flushParse() ?? diagramRef.current;
     const id = makeId(
       item.kind === 'junction' ? 'junction' : item.label.toLowerCase(),
@@ -735,6 +783,14 @@ export function App() {
     if (!isOpen(s.layout, id, s.narrow, s.autoInspector)) setPaneOpen(id, true);
   };
 
+  /** Shows the code editor and selects a line in it. */
+  const goToLine = (line: number) => {
+    showPane('editor');
+    // A panel that was hidden can take the focus once it is drawn.
+    requestAnimationFrame(() => {
+      if (editorView.current) selectLine(editorView.current, line);
+    });
+  };
   // Selection is linked both ways between the editor and the canvas (D22).
   // The lines are looked up again when the selection changes or the text is parsed, not on every
   // key: while typing, the editor carries its marks along with the text.
@@ -1209,7 +1265,7 @@ export function App() {
           editor={
             <Editor
               text={text}
-              errors={errors}
+              problems={problems}
               onChange={onType}
               onBlur={flushParse}
               isFlowchart={isFlowchart}
@@ -1229,29 +1285,45 @@ export function App() {
                 </span>
                 <span className="stage-bar-divider" />
                 <ViewTabs view={view} onView={setView} />
+                {stale && (
+                  <button
+                    type="button"
+                    className="sm stale-badge"
+                    data-tooltip={t('problems.readOnly')}
+                    onClick={() => goToLine(errors[0]!.line)}
+                  >
+                    <UiIcon name="circle-alert" size={14} />
+                    <span className="stale-badge-text">
+                      {t('problems.stale', { count: errors.length })}
+                    </span>
+                  </button>
+                )}
                 <span className="stage-bar-spacer" />
                 <span className="stage-bar-group tip-end">
                   <FocusToggle />
                   <PaneToggle id="inspector" />
                 </span>
               </div>
-              <div className="stage-body">
+              <div className="stage-body" data-stale={stale || undefined}>
                 <StageBoundary>
                   {/* The canvas stays mounted behind the preview, so switching keeps its view,
                       its selection and its React Flow state. */}
-                  <Canvas
-                    wheelZoom={wheelZoom}
-                    diagram={diagram}
-                    onChange={editDiagram}
-                    selection={selection}
-                    onSelect={setSelection}
-                    fitKey={fitKey}
-                    onLabelDraft={setLabelDraft}
-                    active={view === 'canvas'}
-                    menuActions={menuActions}
-                    ensureVisibleRef={ensureVisible}
-                    revealRef={reveal}
-                  />
+                  <NodeProblemsContext.Provider value={nodeBadges}>
+                    <Canvas
+                      wheelZoom={wheelZoom}
+                      diagram={diagram}
+                      onChange={editDiagram}
+                      selection={selection}
+                      onSelect={setSelection}
+                      fitKey={fitKey}
+                      onLabelDraft={setLabelDraft}
+                      active={view === 'canvas'}
+                      menuActions={menuActions}
+                      readOnly={stale}
+                      ensureVisibleRef={ensureVisible}
+                      revealRef={reveal}
+                    />
+                  </NodeProblemsContext.Provider>
                   {view === 'canvas' && diagram.nodes.length === 0 && (
                     <EmptyCanvas
                       onTemplate={() => setTemplatesOpen(true)}
@@ -1281,13 +1353,19 @@ export function App() {
             </section>
           }
           inspector={
-            <Inspector
-              diagram={diagram}
-              selection={selection}
-              onChange={editDiagram}
-              onSelect={setSelection}
-              labelDraft={labelDraft}
-            />
+            <>
+              {stale && <p className="inspector-lock">{t('problems.readOnly')}</p>}
+              {/* Disabled while the canvas shows the last valid version (D24). */}
+              <fieldset className="inspector-fieldset" disabled={stale}>
+                <Inspector
+                  diagram={diagram}
+                  selection={selection}
+                  onChange={editDiagram}
+                  onSelect={setSelection}
+                  labelDraft={labelDraft}
+                />
+              </fieldset>
+            </>
           }
         />
         <ViewCenter target={viewCenter} />
