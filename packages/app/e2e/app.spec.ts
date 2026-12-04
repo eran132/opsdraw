@@ -1905,6 +1905,229 @@ test.describe('clicking nodes', () => {
 });
 
 /** The canvas zoom, read from the viewport's transform. */
+const CONNECT = `architecture-beta
+  group vpc(cloud)[VPC]
+  service web(server)[Web] in vpc
+  service db(database)[Orders DB] in vpc
+  service cache(disk)[Cache]
+  web:R --> L:db
+  %% @pos vpc 0 0 480 240
+  %% @pos web 40 60
+  %% @pos db 320 60
+  %% @pos cache 680 60
+`;
+
+/** Gives the canvas keyboard focus with a click on its empty top-left corner. */
+async function focusCanvas(page: Page) {
+  await page.locator('.react-flow__pane').click({ position: { x: 8, y: 8 } });
+}
+
+const liveRegion = (page: Page) => page.locator('.canvas [aria-live="polite"]');
+const labelField = (page: Page) => page.locator('.inspector').getByLabel('Label');
+
+test.describe('keyboard-operable canvas', () => {
+  // The fixtures' nodes are placed for the wide layout, with the editor beside the canvas.
+  test.use({ viewport: { width: 1600, height: 900 } });
+
+  test.describe('with three services', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/');
+      await setEditorText(page, EDGES);
+      await expect(page.locator('.react-flow__edge')).toHaveCount(2);
+      await canvasSettled(page);
+    });
+
+    test('Tab walks the nodes in reading order, then the connections', async ({ page }) => {
+      await focusCanvas(page);
+      await page.keyboard.press('Tab');
+      await expect(canvasNode(page, 'Alpha')).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(canvasNode(page, 'Beta')).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(canvasNode(page, 'Gamma')).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(canvasEdge(page, 0)).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(canvasEdge(page, 1)).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(canvasEdge(page, 0)).toBeFocused();
+      // Focus alone selects nothing.
+      await expect(
+        page.locator('.react-flow__node.selected, .react-flow__edge.selected'),
+      ).toHaveCount(0);
+      // Past the last connection, Tab leaves the canvas for its controls.
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await expect(page.locator('.react-flow__controls-zoomin')).toBeFocused();
+    });
+
+    test('Enter selects the focused node, Enter again edits its label, Escape clears', async ({
+      page,
+    }) => {
+      await focusCanvas(page);
+      await page.keyboard.press('Tab');
+      const alpha = canvasNode(page, 'Alpha');
+      await expect(alpha).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(alpha).toHaveClass(/selected/);
+      await expect(labelField(page)).toHaveValue('Alpha');
+      await expect(liveRegion(page)).toHaveText('Selected Alpha');
+
+      await page.keyboard.press('Enter');
+      // While it is edited, the label is the field's value, not the node's text.
+      await expect(page.getByTestId('rf__node-a').locator('input')).toBeFocused();
+      await page.keyboard.press('ControlOrMeta+A');
+      await page.keyboard.type('Front');
+      await page.keyboard.press('Enter');
+      await expect.poll(() => editorDoc(page)).toContain('service a(server)[Front]');
+      // The keyboard is back on the node, which can be edited again with Enter.
+      await expect(canvasNode(page, 'Front')).toBeFocused();
+
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
+      await expect(page.locator('.inspector')).toContainText('Select a node or a connection');
+      await expect(liveRegion(page)).toHaveText('Selection cleared');
+
+      // Space selects too, and works on connections.
+      await page.keyboard.press('Space');
+      await expect(canvasNode(page, 'Front')).toHaveClass(/selected/);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await expect(canvasEdge(page, 0)).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(canvasEdge(page, 0)).toHaveClass(/selected/);
+      await expect(inspectorHeading(page)).toHaveText('Connection');
+    });
+
+    test('arrow keys move a node selected from the keyboard, one @pos write and undo step per burst', async ({
+      page,
+    }) => {
+      await focusCanvas(page);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Space');
+      await expect(canvasNode(page, 'Alpha')).toHaveClass(/selected/);
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowDown');
+      // React Flow's own arrow handling is off: 2 × 8 across and 8 down, no more.
+      await expect.poll(() => editorDoc(page)).toContain('%% @pos a 56 48');
+      await page.keyboard.press('ControlOrMeta+Z');
+      await expect.poll(() => editorDoc(page)).toContain('%% @pos a 40 40');
+
+      // On a focused node that isn't selected, the arrows move nothing.
+      await page.keyboard.press('Tab');
+      await expect(canvasNode(page, 'Beta')).toBeFocused();
+      await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(600);
+      const doc = await editorDoc(page);
+      expect(doc).toContain('%% @pos a 40 40');
+      expect(doc).toContain('%% @pos b 400 40');
+    });
+
+    test('Alt+arrow goes to the nearest node that way', async ({ page }) => {
+      const url = page.url();
+      await focusCanvas(page);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Alt+ArrowRight');
+      await expect(canvasNode(page, 'Beta')).toBeFocused();
+      await page.keyboard.press('Alt+ArrowDown');
+      await expect(canvasNode(page, 'Gamma')).toBeFocused();
+      await page.keyboard.press('Alt+ArrowUp');
+      await expect(canvasNode(page, 'Beta')).toBeFocused();
+      await page.keyboard.press('Alt+ArrowLeft');
+      await expect(canvasNode(page, 'Alpha')).toBeFocused();
+      // Nothing further left: focus stays, and the browser did not go back.
+      await page.keyboard.press('Alt+ArrowLeft');
+      await expect(canvasNode(page, 'Alpha')).toBeFocused();
+      expect(page.url()).toBe(url);
+      await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
+
+      // From a selected node, the selection goes along.
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Alt+ArrowRight');
+      await expect(canvasNode(page, 'Beta')).toBeFocused();
+      await expect(canvasNode(page, 'Beta')).toHaveClass(/selected/);
+      await expect(labelField(page)).toHaveValue('Beta');
+    });
+  });
+
+  test.describe('with a group', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/');
+      await setEditorText(page, CONNECT);
+      await expect(page.locator('.react-flow__node')).toHaveCount(4);
+      await canvasSettled(page);
+    });
+
+    test('nodes and connections are named for screen readers', async ({ page }) => {
+      await expect(canvasNode(page, 'Orders DB')).toHaveAttribute(
+        'aria-label',
+        'Service Orders DB, Database, in VPC, 1 connection',
+      );
+      await expect(
+        page.getByRole('group', { name: 'Group VPC, Cloud, holds 2 nodes' }),
+      ).toHaveCount(1);
+      await expect(canvasEdge(page, 0)).toHaveAttribute(
+        'aria-label',
+        'Connection from Web to Orders DB',
+      );
+      await expect(canvasNode(page, 'Cache')).toHaveAttribute('aria-roledescription', 'node');
+      await selectNode(page, 'Cache');
+      await expect(liveRegion(page)).toHaveText('Selected Cache');
+    });
+
+    test('Connect to… creates an edge from the inspector, the command palette and the menu', async ({
+      page,
+    }) => {
+      // Inspector: groups are listed but can't be picked.
+      await selectNode(page, 'Cache');
+      await page.locator('.inspector').getByRole('button', { name: 'Connect to…' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Connect Cache to…' });
+      await expect(dialog).toBeVisible();
+      const vpc = dialog.getByRole('option', { name: /VPC/ });
+      await expect(vpc).toHaveAttribute('aria-disabled', 'true');
+      await expect(vpc).toContainText('Groups are not connection ends');
+      await page.keyboard.type('orders');
+      await page.keyboard.press('Enter');
+      await expect(dialog).toHaveCount(0);
+      // The sides face each other, as auto layout would pick them.
+      await expect.poll(() => editorDoc(page)).toContain('cache:L --> R:db');
+      await expect(page.locator('.react-flow__edge')).toHaveCount(2);
+      await expect(inspectorHeading(page)).toHaveText('Connection');
+
+      // Command palette: Web's right side is taken, so the next best free sides are used.
+      await selectNode(page, 'Web');
+      await page.keyboard.press('ControlOrMeta+K');
+      await page.keyboard.type('connect to');
+      await page.keyboard.press('Enter');
+      await page
+        .getByRole('dialog', { name: 'Connect Web to…' })
+        .getByRole('option', { name: /Cache/ })
+        .click();
+      await expect.poll(() => editorDoc(page)).toContain('web:B --> B:cache');
+
+      // Context menu from the keyboard; a group gets the item disabled.
+      await focusCanvas(page);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Shift+F10');
+      const menu = page.getByRole('menu', { name: 'Context menu' });
+      await expect(menu.getByRole('menuitem', { name: 'Connect to…' })).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await expect(canvasNode(page, 'Orders DB')).toBeFocused();
+      await page.keyboard.press('Shift+F10');
+      await menu.getByRole('menuitem', { name: 'Connect to…' }).click();
+      const fromDb = page.getByRole('dialog', { name: 'Connect Orders DB to…' });
+      await expect(fromDb.getByRole('option', { name: /Web/ })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(fromDb).toHaveCount(0);
+      await expect(page.locator('.react-flow__edge')).toHaveCount(3);
+    });
+  });
+});
+
 const canvasZoom = (page: Page) =>
   page
     .locator('.react-flow__viewport')
@@ -2743,14 +2966,15 @@ test.describe('context menu', () => {
     await expect(code(page)).toContainText('%% @style c fill=blue stroke=blue');
   });
 
-  test('Shift+F10 opens the menu and Escape gives focus back to the canvas', async ({ page }) => {
+  test('Shift+F10 opens the menu and Escape gives focus back to the node', async ({ page }) => {
     await selectNode(page, 'Alpha');
     await page.keyboard.press('Shift+F10');
     await expect(menu(page)).toBeVisible();
     await expect(item(page, 'Edit label')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(menu(page)).toHaveCount(0);
-    await expect(page.locator('.canvas')).toBeFocused();
+    // The click gave the node keyboard focus (D35); the menu gives it back there.
+    await expect(canvasNode(page, 'Alpha')).toBeFocused();
     // The selection stays; the next Escape clears it, as usual.
     await expect(canvasNode(page, 'Alpha')).toHaveClass(/selected/);
     await page.keyboard.press('Escape');

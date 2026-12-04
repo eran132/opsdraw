@@ -16,6 +16,7 @@ import {
   type Arrow,
 } from './edits';
 import { Icon, UiIcon } from './Icon';
+import { connectSourceBlock } from './connect';
 
 interface Props {
   diagram: Diagram;
@@ -24,9 +25,18 @@ interface Props {
   onSelect(s: Selection): void;
   /** A label being edited in place on the canvas: the Label field follows it as it is typed. */
   labelDraft?: LabelDraft | null;
+  /** Opens "Connect to…" for a node; without it the button is left out. */
+  onConnect?(id: string): void;
 }
 
-export function Inspector({ diagram, selection, onChange, onSelect, labelDraft }: Props) {
+export function Inspector({
+  diagram,
+  selection,
+  onChange,
+  onSelect,
+  labelDraft,
+  onConnect,
+}: Props) {
   const { t } = useTranslation();
   /** The in-place edit's text when it is this node's or connection's label. */
   const draftFor = (type: 'node' | 'edge', id: string) =>
@@ -172,6 +182,7 @@ export function Inspector({ diagram, selection, onChange, onSelect, labelDraft }
         </section>
       )}
       <div className="inspector-actions">
+        {onConnect && node.kind !== 'group' && <ConnectButton id={node.id} />}
         <DuplicateButton ids={[node.id]} />
         <button
           className="danger"
@@ -186,6 +197,28 @@ export function Inspector({ diagram, selection, onChange, onSelect, labelDraft }
       </div>
     </aside>
   );
+
+  /** The keyboard way to draw a connection (D17); disabled, with the reason, when it can't. */
+  function ConnectButton({ id }: { id: string }) {
+    const blocked = connectSourceBlock(diagram, id);
+    return (
+      <>
+        <button
+          disabled={!!blocked}
+          aria-describedby={blocked ? 'inspector-connect-blocked' : undefined}
+          onClick={() => onConnect?.(id)}
+        >
+          <UiIcon name="cable" />
+          {t('keyboard.connectTo')}
+        </button>
+        {blocked && (
+          <p id="inspector-connect-blocked" className="muted small">
+            {t(`keyboard.blocked.${blocked}`)}
+          </p>
+        )}
+      </>
+    );
+  }
 
   function DuplicateButton({ ids }: { ids: string[] }) {
     return (

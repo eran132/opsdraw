@@ -83,6 +83,8 @@ import {
 } from './drafts';
 import { SAMPLE } from './sample';
 import { sourceLine } from './edits';
+import { ConnectDialog } from './ConnectDialog';
+import { connectNodes, connectSourceBlock } from './connect';
 
 type Handle = OpenedFile['handle'];
 
@@ -128,6 +130,8 @@ export function App() {
   const [draftKept, setDraftKept] = useState(false);
   const [legend, setLegend] = useState(false);
   const [commandsOpen, setCommandsOpen] = useState(false);
+  /** The node "Connect to…" is open for (D17). */
+  const [connectFrom, setConnectFrom] = useState<string | null>(null);
   /** Center of the visible canvas in diagram coordinates, when the canvas is shown. */
   const viewCenter = useRef<() => { x: number; y: number } | null>(() => null);
   const editorView = useRef<EditorView | null>(null);
@@ -696,6 +700,7 @@ export function App() {
         view.focus();
       });
     },
+    connect: setConnectFrom,
     changeIcon() {
       showPane('inspector');
       requestAnimationFrame(() => {
@@ -790,6 +795,18 @@ export function App() {
       keywords: 'legend',
       run: () => setLegend(!legend),
     },
+    ...(selection?.type === 'node' && !connectSourceBlock(diagram, selection.id)
+      ? [
+          {
+            id: 'connect',
+            label: t('keyboard.connectTo'),
+            group: actions,
+            icon: 'cable',
+            keywords: 'connect link edge connection',
+            run: () => setConnectFrom(selection.id),
+          },
+        ]
+      : []),
     {
       id: 'layout-right',
       label: t('toolbar.layoutRight'),
@@ -1075,6 +1092,7 @@ export function App() {
               onChange={editDiagram}
               onSelect={setSelection}
               labelDraft={labelDraft}
+              onConnect={setConnectFrom}
             />
           }
         />
@@ -1103,6 +1121,19 @@ export function App() {
           onClose={() => setCommandsOpen(false)}
           commands={commands}
           extra={searchCommands}
+        />
+      )}
+      {connectFrom && (
+        <ConnectDialog
+          diagram={diagram}
+          from={connectFrom}
+          onClose={() => setConnectFrom(null)}
+          onPick={(to) => {
+            const out = connectNodes(diagramRef.current, connectFrom, to);
+            if (!out) return;
+            editDiagram(out.diagram);
+            setSelection({ type: 'edge', index: out.index });
+          }}
         />
       )}
     </div>
