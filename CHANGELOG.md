@@ -29,6 +29,9 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
 - Desktop: a `.mmd` file double-clicked or passed on the command line opens at launch; on macOS,
   files opened while the app runs replace the current document.
 - Repository: Dependabot, a security policy with private vulnerability reporting, Discussions.
+- App: automated accessibility checks. The e2e suite runs axe-core on the main screen, the
+  command palette, the inspector, the Mermaid preview and the Hebrew UI in both themes, and fails
+  on serious or critical violations (#13).
 
 ### Changed
 
