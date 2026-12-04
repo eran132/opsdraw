@@ -695,6 +695,28 @@ test.describe('auto layout of a large diagram', () => {
     page.getByRole('button', { name: `Auto layout ${arrow}` });
   const busy = (page: Page) => page.getByTestId('status-busy');
 
+  /**
+   * Holds the next message to the layout worker until `release`, so the checks below run while
+   * the layout is certainly still busy, however fast or loaded the machine is.
+   */
+  async function holdLayout(page: Page) {
+    await page.evaluate(() => {
+      const w = window as unknown as { __hold?: boolean; __release?: () => void };
+      const post = Worker.prototype.postMessage;
+      w.__hold = true;
+      Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+        if (!w.__hold) return post.apply(this, args as Parameters<Worker['postMessage']>);
+        w.__release = () => post.apply(this, args as Parameters<Worker['postMessage']>);
+      } as Worker['postMessage'];
+    });
+  }
+  const release = (page: Page) =>
+    page.evaluate(() => {
+      const w = window as unknown as { __hold?: boolean; __release?: () => void };
+      w.__hold = false;
+      w.__release?.();
+    });
+
   async function openZones(page: Page) {
     await page.goto('/');
     await expect(page.locator('.cm-content')).toContainText('%% @pos api');
@@ -710,6 +732,7 @@ test.describe('auto layout of a large diagram', () => {
     await openZones(page);
     const right = layoutButton(page, '→');
     const down = layoutButton(page, '↓');
+    await holdLayout(page);
     await right.click();
     // Both buttons wait, the one that runs with a spinner, and the status bar says why.
     await expect(right).toBeDisabled();
@@ -723,25 +746,28 @@ test.describe('auto layout of a large diagram', () => {
     await down.click({ force: true });
     await expect(busy(page)).toContainText('Laying out 500 nodes…');
     await expect(right).toHaveAttribute('aria-busy', 'true');
-    // The context menu and the command palette offer the layouts disabled meanwhile. (Only
-    // checked, not clicked: on a fast machine the layout could finish in between.)
+    // The context menu and the command palette offer the layouts disabled meanwhile.
     await page.locator('.react-flow__pane').click({ button: 'right', position: { x: 5, y: 5 } });
     const menu = page.getByRole('menu');
     await expect(menu.getByRole('menuitem', { name: 'Auto layout ↓' })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
+    await menu.getByRole('menuitem', { name: 'Auto layout ↓' }).click({ force: true });
     await page.keyboard.press('Escape');
     await page.keyboard.press('ControlOrMeta+K');
     const palette = page.getByRole('dialog', { name: 'Command palette' });
     await palette.getByRole('combobox').fill('auto layout');
-    await expect(palette.getByRole('option', { name: 'Auto layout ↓' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    const option = palette.getByRole('option', { name: 'Auto layout ↓' });
+    await expect(option).toHaveAttribute('aria-disabled', 'true');
+    await option.click({ force: true });
+    // A disabled command keeps the palette open.
+    await expect(palette).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(right).toHaveAttribute('aria-busy', 'true');
 
     // Done: everything is back, with the Undo message for the layout.
+    await release(page);
     await expect(busy(page)).toHaveCount(0, { timeout: 90_000 });
     await expect(right).toBeEnabled();
     await expect(down).toBeEnabled();
@@ -773,6 +799,7 @@ test.describe('auto layout of a large diagram', () => {
     test.setTimeout(180_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openZones(page);
+    await holdLayout(page);
     await layoutButton(page, '↓').click();
     await expect(busy(page)).toContainText('Laying out 500 nodes…');
     // With reduced motion the indicator stands still.
@@ -782,6 +809,8 @@ test.describe('auto layout of a large diagram', () => {
     await page.locator('.cm-content').click();
     await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.insertText('service late(server)[Typed meanwhile]\n');
+    await expect.poll(() => editorDoc(page)).toContain('[Typed meanwhile]');
+    await release(page);
     await expect(busy(page)).toHaveCount(0, { timeout: 90_000 });
     await expect(notice(page)).toContainText('the diagram changed while it ran');
     const doc = await editorDoc(page);
