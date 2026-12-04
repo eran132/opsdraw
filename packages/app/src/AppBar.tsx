@@ -241,13 +241,16 @@ export function AppBar(p: Props) {
           type="button"
           // The tooltip shows only while the label is hidden (see .compact-tip).
           className="command-trigger compact-tip"
-          aria-label={t('commands.open')}
+          // The name holds every word on the button, the shortcut included, so speech input
+          // users can say what they see (WCAG 2.5.3, axe label-content-name-mismatch, D39). The
+          // space before <kbd> keeps the visible words apart for that check.
+          aria-label={`${t('commands.open')} ${shortcut('Ctrl+K')}`}
           aria-keyshortcuts={IS_MAC ? 'Meta+K' : 'Control+K'}
           data-tooltip={`${t('commands.open')} (${shortcut('Ctrl+K')})`}
           onClick={p.onCommands}
         >
           <UiIcon name="search" />
-          <span className="command-trigger-label">{t('commands.open')}</span>
+          <span className="command-trigger-label">{t('commands.open')}</span>{' '}
           <kbd dir="ltr">{shortcut('Ctrl+K')}</kbd>
         </button>
         <button

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { EditorView } from '@codemirror/view';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +25,18 @@ const theme = EditorView.theme({
 export function Editor({ text, errors, onChange, onBlur, isFlowchart, onConvert, viewRef }: Props) {
   const { t } = useTranslation();
   const dark = useTheme().resolved === 'dark';
+  const label = t('panes.name.editor');
+  // Names the text field for screen readers. tabindex="0" changes nothing for the keyboard (the
+  // field is contenteditable, so already a tab stop) but lets axe see that the scroller around
+  // it holds focusable content (scrollable-region-focusable, D39).
+  const extensions = useMemo(
+    () => [
+      theme,
+      EditorView.lineWrapping,
+      EditorView.contentAttributes.of({ 'aria-label': label, tabindex: '0' }),
+    ],
+    [label],
+  );
   return (
     <section className="editor" aria-label="Mermaid">
       {/* Code is always left-to-right, even in RTL UI languages. */}
@@ -33,7 +46,7 @@ export function Editor({ text, errors, onChange, onBlur, isFlowchart, onConvert,
           onChange={onChange}
           height="100%"
           theme={dark ? 'dark' : 'light'}
-          extensions={[theme, EditorView.lineWrapping]}
+          extensions={extensions}
           basicSetup={{ foldGutter: false }}
           onCreateEditor={(view) => {
             if (viewRef) viewRef.current = view;
