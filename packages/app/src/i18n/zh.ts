@@ -391,6 +391,10 @@ const zh: Messages = {
     terraformImported: '已导入 {{count}} 个资源',
     downloaded: '已下载 {{name}}',
     laidOut: '已应用自动布局',
+    layingOut_one: '正在布局 {{count}} 个节点…',
+    layingOut_other: '正在布局 {{count}} 个节点…',
+    layoutStale: '布局期间图表已更改，已放弃自动布局',
+    layoutFailed: '自动布局失败：{{message}}',
     undo: '撤销',
   },
 };

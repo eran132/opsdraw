@@ -17,6 +17,15 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
   nodes with no free side are listed but disabled, with the reason. Nodes and connections have
   screen-reader names ("Service Orders DB, Database, in VPC, 2 connections"), selection changes
   are announced, and connection handles have a 24 px hit area.
+- App: auto layout shows that it is working. The → and ↓ buttons wait (the running one with a
+  spinner, a still hourglass with reduced motion) and the status bar says "Laying out 500
+  nodes…"; the context menu and command palette entries wait too, and a second request is
+  ignored. Typing goes on meanwhile; if the text changes before the layout finishes, the stale
+  result is dropped instead of overwriting the edits. A failed layout says so.
+- Core: auto layout wraps a very long result. Top-level groups and ungrouped nodes are packed
+  into rows (→) or columns (↓) so the diagram keeps roughly the stage's aspect ratio (16:10 in
+  the CLI and MCP server) instead of one 60,000 px strip; edge sides are kept and edges between
+  rows get new `%% @route` lines. Diagrams that already fit are laid out as before.
 - App: a **Problems** panel under the code editor lists parse errors, warnings and info from
   the same checks as `opsdraw validate`, with a count badge, Diagram and GitHub groups, and a
   one-click fix for unknown icons ("Use lucide:server", undoable in the editor). A row jumps to its

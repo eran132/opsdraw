@@ -929,6 +929,151 @@ test.describe('large diagrams', () => {
   });
 });
 
+/** `groups` zones of `perGroup` services in a chain, each zone linked to the next. */
+function zonesText(groups: number, perGroup: number) {
+  const total = groups * perGroup;
+  const lines = ['architecture-beta'];
+  for (let g = 0; g < groups; g++) lines.push(`  group g${g}(cloud)[Zone ${g}]`);
+  for (let i = 0; i < total; i++)
+    lines.push(`  service s${i}(server)[Service ${i}] in g${Math.floor(i / perGroup)}`);
+  for (let i = 0; i < total; i++) {
+    if (i % perGroup !== perGroup - 1) lines.push(`  s${i}:R --> L:s${i + 1}`);
+    if (i % perGroup === 0 && i + perGroup < total) lines.push(`  s${i}:B --> T:s${i + perGroup}`);
+  }
+  return lines.join('\n') + '\n';
+}
+
+test.describe('auto layout of a large diagram', () => {
+  const layoutButton = (page: Page, arrow: '→' | '↓') =>
+    page.getByRole('button', { name: `Auto layout ${arrow}` });
+  const busy = (page: Page) => page.getByTestId('status-busy');
+
+  /**
+   * Holds the next message to the layout worker until `release`, so the checks below run while
+   * the layout is certainly still busy, however fast or loaded the machine is.
+   */
+  async function holdLayout(page: Page) {
+    await page.evaluate(() => {
+      const w = window as unknown as { __hold?: boolean; __release?: () => void };
+      const post = Worker.prototype.postMessage;
+      w.__hold = true;
+      Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+        if (!w.__hold) return post.apply(this, args as Parameters<Worker['postMessage']>);
+        w.__release = () => post.apply(this, args as Parameters<Worker['postMessage']>);
+      } as Worker['postMessage'];
+    });
+  }
+  const release = (page: Page) =>
+    page.evaluate(() => {
+      const w = window as unknown as { __hold?: boolean; __release?: () => void };
+      w.__hold = false;
+      w.__release?.();
+    });
+
+  async function openZones(page: Page) {
+    await page.goto('/');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await setEditorText(page, zonesText(20, 25));
+    await expect.poll(() => editorDoc(page)).toContain('service s499(server)[Service 499] in g19');
+    await expect(page.locator('.react-flow__node').first()).toBeVisible();
+  }
+
+  test('shows a busy state, ignores a second request, then wraps the groups into rows', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await openZones(page);
+    const right = layoutButton(page, '→');
+    const down = layoutButton(page, '↓');
+    await holdLayout(page);
+    await right.click();
+    // Both buttons wait, the one that runs with a spinner, and the status bar says why.
+    await expect(right).toBeDisabled();
+    await expect(down).toBeDisabled();
+    await expect(right).toHaveAttribute('aria-busy', 'true');
+    await expect(right.locator('.spinner-turning')).toBeVisible();
+    await expect(busy(page)).toContainText('Laying out 500 nodes…');
+    await expect(busy(page).locator('.spinner-turning')).toBeVisible();
+
+    // A second request while it runs is ignored, not queued.
+    await down.click({ force: true });
+    await expect(busy(page)).toContainText('Laying out 500 nodes…');
+    await expect(right).toHaveAttribute('aria-busy', 'true');
+    // The context menu and the command palette offer the layouts disabled meanwhile.
+    await page.locator('.react-flow__pane').click({ button: 'right', position: { x: 5, y: 5 } });
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: 'Auto layout ↓' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await menu.getByRole('menuitem', { name: 'Auto layout ↓' }).click({ force: true });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+K');
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await palette.getByRole('combobox').fill('auto layout');
+    const option = palette.getByRole('option', { name: 'Auto layout ↓' });
+    await expect(option).toHaveAttribute('aria-disabled', 'true');
+    await option.click({ force: true });
+    // A disabled command keeps the palette open.
+    await expect(palette).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(right).toHaveAttribute('aria-busy', 'true');
+
+    // Done: everything is back, with the Undo message for the layout.
+    await release(page);
+    await expect(busy(page)).toHaveCount(0, { timeout: 90_000 });
+    await expect(right).toBeEnabled();
+    await expect(down).toBeEnabled();
+    await expect(notice(page)).toContainText('Auto layout applied');
+    await expect(notice(page).getByRole('button', { name: 'Undo' })).toBeVisible();
+    // The editor takes the new text a frame after the notice shows.
+    await expect.poll(() => editorDoc(page)).toMatch(/%% @pos s499 -?\d+ -?\d+\n/);
+    const laid = await editorDoc(page);
+    // Nothing was queued behind it.
+    await page.waitForTimeout(1500);
+    await expect(busy(page)).toHaveCount(0);
+    expect(await editorDoc(page)).toBe(laid);
+
+    // The 20 zones wrap into rows instead of one long strip.
+    const zones = [...laid.matchAll(/%% @pos g\d+ (-?\d+) (-?\d+) (\d+) (\d+)/g)].map((m) => ({
+      x: +m[1]!,
+      y: +m[2]!,
+      w: +m[3]!,
+      h: +m[4]!,
+    }));
+    expect(zones).toHaveLength(20);
+    expect(new Set(zones.map((z) => z.y)).size).toBeGreaterThan(2);
+    const width = Math.max(...zones.map((z) => z.x + z.w)) - Math.min(...zones.map((z) => z.x));
+    const height = Math.max(...zones.map((z) => z.y + z.h)) - Math.min(...zones.map((z) => z.y));
+    expect(width / height).toBeGreaterThan(0.5);
+    expect(width / height).toBeLessThan(5);
+  });
+
+  test('keeps typing that happens while it runs, and drops the stale layout', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openZones(page);
+    await holdLayout(page);
+    await layoutButton(page, '↓').click();
+    await expect(busy(page)).toContainText('Laying out 500 nodes…');
+    // With reduced motion the indicator stands still.
+    await expect(busy(page).locator('.spinner-still')).toBeVisible();
+    await expect(busy(page).locator('.spinner-turning')).toBeHidden();
+
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.insertText('service late(server)[Typed meanwhile]\n');
+    await expect.poll(() => editorDoc(page)).toContain('[Typed meanwhile]');
+    await release(page);
+    await expect(busy(page)).toHaveCount(0, { timeout: 90_000 });
+    await expect(notice(page)).toContainText('the diagram changed while it ran');
+    const doc = await editorDoc(page);
+    expect(doc).toContain('service late(server)[Typed meanwhile]');
+    expect(doc).not.toContain('%% @pos s499');
+    await expect(layoutButton(page, '↓')).toBeEnabled();
+  });
+});
+
 test.describe('edge routes', () => {
   test('auto-layout stores routes, the canvas draws them, and moving a node drops its routes', async ({
     page,

@@ -63,3 +63,17 @@ export function Icon({
 export const UiIcon = ({ name, size = 16 }: { name: string; size?: number }) => (
   <Icon refName={`lucide:${name}`} size={size} className="ui-icon" />
 );
+
+/**
+ * A busy indicator: a turning circle, or a still hourglass for people who ask for reduced motion.
+ */
+export const Spinner = ({ size = 16 }: { size?: number }) => (
+  <span className="spinner" aria-hidden="true">
+    <span className="spinner-turning">
+      <UiIcon name="loader-circle" size={size} />
+    </span>
+    <span className="spinner-still">
+      <UiIcon name="hourglass" size={size} />
+    </span>
+  </span>
+);

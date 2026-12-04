@@ -137,6 +137,8 @@ export interface CanvasMenuActions {
   /** Opens the command palette, to add something. */
   add(): void;
   layout(direction: LayoutDirection): void;
+  /** An auto layout is running: the layout entries wait until it is done. */
+  layoutBusy?: boolean;
   /** Selects the line of a node or connection in the code editor. */
   reveal(target: SourceTarget): void;
   /** Takes the user to the icon field of the (selected) node. */
@@ -1155,12 +1157,14 @@ export function Canvas({
             id: 'layout-right',
             label: t('toolbar.layoutRight'),
             icon: 'arrow-right-from-line',
+            disabled: menuActions.layoutBusy,
             onSelect: () => menuActions.layout('RIGHT'),
           },
           {
             id: 'layout-down',
             label: t('toolbar.layoutDown'),
             icon: 'arrow-down-from-line',
+            disabled: menuActions.layoutBusy,
             onSelect: () => menuActions.layout('DOWN'),
           },
         );

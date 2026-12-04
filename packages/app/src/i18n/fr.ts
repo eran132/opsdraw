@@ -418,6 +418,10 @@ const fr: Messages = {
     terraformImported: '{{count}} ressources importées',
     downloaded: '{{name}} téléchargé',
     laidOut: 'Disposition automatique appliquée',
+    layingOut_one: 'Disposition de {{count}} nœud…',
+    layingOut_other: 'Disposition de {{count}} nœuds…',
+    layoutStale: 'Disposition automatique abandonnée : le diagramme a changé pendant le calcul',
+    layoutFailed: 'Échec de la disposition automatique : {{message}}',
     undo: 'Annuler',
   },
 };
