@@ -3084,8 +3084,8 @@ test.describe('find in diagram', () => {
     await expect(page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'queue');
     await expect(labelField(page)).toHaveValue('Orders queue');
     await expect(canvasNode(page, 'Orders queue')).toBeInViewport({ ratio: 0.99 });
-    // The zoom stays readable.
-    expect(await canvasZoom(page)).toBeGreaterThanOrEqual(0.75 - 0.001);
+    // The zoom stays readable, once the 200 ms centring animation has finished.
+    await expect.poll(() => canvasZoom(page)).toBeGreaterThanOrEqual(0.75 - 0.001);
 
     // Past the last it wraps; Shift+Enter goes back.
     await page.keyboard.press('Enter');
