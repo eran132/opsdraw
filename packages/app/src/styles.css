@@ -1553,7 +1553,7 @@ input[aria-invalid='true'] {
 
 /*
  * D17: the dot stays 8 px, but the pointer can grab it anywhere in a 24 px circle (WCAG 2.5.8).
- * The circle sits mostly outside the node, so a press just inside the edge still drags the node.
+ * The circle lies outside the node, so a press inside its edge still drags the node, as before.
  */
 .handle::before {
   content: '';
@@ -1566,19 +1566,19 @@ input[aria-invalid='true'] {
 }
 
 .react-flow__handle-top.handle::before {
-  transform: translate(-50%, calc(-50% - 6px));
+  transform: translate(-50%, calc(-50% - 12px));
 }
 
 .react-flow__handle-bottom.handle::before {
-  transform: translate(-50%, calc(-50% + 6px));
+  transform: translate(-50%, calc(-50% + 12px));
 }
 
 .react-flow__handle-left.handle::before {
-  transform: translate(calc(-50% - 6px), -50%);
+  transform: translate(calc(-50% - 12px), -50%);
 }
 
 .react-flow__handle-right.handle::before {
-  transform: translate(calc(-50% + 6px), -50%);
+  transform: translate(calc(-50% + 12px), -50%);
 }
 
 /* D35: keyboard focus on a node or connection shows a ring; React Flow turns outlines off. */
