@@ -34,6 +34,7 @@ import { StatusBar, type Notice } from './StatusBar';
 import { Editor } from './Editor';
 import { Inspector } from './Inspector';
 import { Palette, useIconTitle } from './Palette';
+import { storage } from './storage';
 import { Preview } from './Preview';
 import { StageBoundary } from './StageBoundary';
 import { resolveIcon, searchIcons } from './icons';
@@ -102,6 +103,11 @@ export function App() {
   const [fitKey, setFitKey] = useState(0);
   /** A label being edited in place on the canvas, which the inspector shows as it is typed. */
   const [labelDraft, setLabelDraft] = useState<LabelDraft | null>(null);
+  const [wheelZoom, setWheelZoom] = useState(() => storage.get('wheel-mode') === 'zoom');
+  function changeWheelMode(zoom: boolean) {
+    setWheelZoom(zoom);
+    storage.set('wheel-mode', zoom ? 'zoom' : 'pan');
+  }
   const [view, setView] = useState<'canvas' | 'preview'>('canvas');
   const [packsOpen, setPacksOpen] = useState(false);
   const [diskVersion, setDiskVersion] = useState<OpenedFile | null>(null);
@@ -951,6 +957,8 @@ export function App() {
     // Direction and language live on the app root, not <html>, so the editor can be embedded.
     <div className="app" dir={isRtlLanguage(i18n.language) ? 'rtl' : 'ltr'} lang={i18n.language}>
       <AppBar
+        wheelZoom={wheelZoom}
+        onWheelZoom={changeWheelMode}
         fileName={fileName}
         dirty={dirty}
         legend={legend}
@@ -1039,6 +1047,7 @@ export function App() {
                   {/* The canvas stays mounted behind the preview, so switching keeps its view,
                       its selection and its React Flow state. */}
                   <Canvas
+                    wheelZoom={wheelZoom}
                     diagram={diagram}
                     onChange={editDiagram}
                     selection={selection}

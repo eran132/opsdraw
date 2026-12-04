@@ -210,6 +210,8 @@ const en = {
     showView: 'Show {{name}}',
   },
   panes: {
+    wheelPan: 'Wheel: Pan',
+    wheelZoom: 'Wheel: Zoom',
     menu: 'View',
     name: { palette: 'Palette', editor: 'Code editor', inspector: 'Properties' },
     show: { palette: 'Show palette', editor: 'Show code editor', inspector: 'Show properties' },

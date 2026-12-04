@@ -1615,6 +1615,51 @@ test.describe('drafts', () => {
   });
 });
 
+test('wheel pans by default, zooms by preference and supports pinch in both modes', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const pane = page.locator('.react-flow__pane');
+  const viewport = page.locator('.react-flow__viewport');
+  const transform = () =>
+    viewport.evaluate((el) => {
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+      return { y: matrix.f, scale: matrix.a };
+    });
+  async function wheel(ctrlKey = false) {
+    await pane.dispatchEvent('wheel', {
+      deltaY: -24,
+      ctrlKey,
+      bubbles: true,
+      cancelable: true,
+      clientX: 640,
+      clientY: 360,
+    });
+  }
+  async function checkZoom(ctrlKey: boolean) {
+    const before = await transform();
+    await wheel(ctrlKey);
+    await expect.poll(async () => (await transform()).scale).toBeGreaterThan(before.scale);
+  }
+  await expect(page.locator('.react-flow__node').first()).toBeVisible();
+  await pane.click({ position: { x: 5, y: 5 } });
+  const before = await transform();
+  await wheel();
+  await expect.poll(async () => (await transform()).y).toBeGreaterThan(before.y);
+  expect((await transform()).scale).toBe(before.scale);
+  await checkZoom(true);
+  const menu = await openMenu(page, 'View');
+  await expect(menu.getByRole('menuitemradio', { name: 'Wheel: Pan' })).toBeChecked();
+  await menu.getByRole('menuitemradio', { name: 'Wheel: Zoom' }).click();
+  await page.reload();
+  const restored = await openMenu(page, 'View');
+  await expect(restored.getByRole('menuitemradio', { name: 'Wheel: Zoom' })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await pane.click({ position: { x: 5, y: 5 } });
+  await checkZoom(false);
+  await checkZoom(true);
+});
+
 test.describe('switching between canvas and preview', () => {
   test('keeps the canvas and the selection after a round trip through the preview', async ({
     page,

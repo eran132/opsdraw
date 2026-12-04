@@ -209,6 +209,8 @@ const he: Messages = {
     showView: 'הצגת {{name}}',
   },
   panes: {
+    wheelPan: 'גלגלת: הזזה',
+    wheelZoom: 'גלגלת: שינוי מרחק התצוגה',
     menu: 'תצוגה',
     name: { palette: 'לוח רכיבים', editor: 'עורך קוד', inspector: 'מאפיינים' },
     show: { palette: 'הצגת לוח הרכיבים', editor: 'הצגת עורך הקוד', inspector: 'הצגת המאפיינים' },

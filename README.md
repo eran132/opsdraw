@@ -139,6 +139,9 @@ On macOS, use Cmd instead of Ctrl. Canvas shortcuts apply while the canvas has f
 | Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) | Undo / redo a canvas edit                                                                    |
 | Ctrl+S / Ctrl+Shift+S          | Save / save as                                                                               |
 | Ctrl+O                         | Open a file                                                                                  |
+| Wheel or two-finger scroll     | Pan the canvas by default. Choose **View → Wheel: Zoom** to zoom instead.                    |
+| Pinch or Control+wheel         | Zoom the canvas in either wheel mode (use Control on macOS too)                              |
+| Space+drag                     | Pan the canvas in either wheel mode                                                          |
 | Click                          | Select only that node or connection (on its line or its label)                               |
 | Shift/Ctrl+click / Shift+drag  | Add to or take out of the selection / draw a selection box                                   |
 | Ctrl+A                         | Select every node                                                                            |

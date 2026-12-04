@@ -209,6 +209,8 @@ const ja: Messages = {
     showView: '{{name}} を表示',
   },
   panes: {
+    wheelPan: 'ホイール：移動',
+    wheelZoom: 'ホイール：ズーム',
     menu: '表示',
     name: { palette: 'パレット', editor: 'コードエディター', inspector: 'プロパティ' },
     show: {

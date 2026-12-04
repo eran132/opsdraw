@@ -209,6 +209,8 @@ const zh: Messages = {
     showView: '显示{{name}}',
   },
   panes: {
+    wheelPan: '滚轮：平移',
+    wheelZoom: '滚轮：缩放',
     menu: '视图',
     name: { palette: '图标面板', editor: '代码编辑器', inspector: '属性' },
     show: { palette: '显示图标面板', editor: '显示代码编辑器', inspector: '显示属性' },

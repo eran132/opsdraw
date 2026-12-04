@@ -138,6 +138,7 @@ type MenuTarget =
   | { type: 'pane'; at: { x: number; y: number } };
 
 interface Props {
+  wheelZoom: boolean;
   diagram: Diagram;
   onChange(d: Diagram, action?: CanvasAction): void;
   selection: Selection;
@@ -215,6 +216,7 @@ type CanvasKeyEvent = Pick<
 > & { target: EventTarget | null };
 
 export function Canvas({
+  wheelZoom,
   diagram,
   onChange,
   selection,
@@ -1259,6 +1261,9 @@ export function Canvas({
             disableKeyboardA11y
             onlyRenderVisibleElements={diagram.nodes.length > LARGE_DIAGRAM}
             colorMode={theme}
+            panOnScroll={!wheelZoom}
+            zoomOnScroll={wheelZoom}
+            zoomOnPinch
             snapToGrid
             snapGrid={[8, 8]}
             fitView

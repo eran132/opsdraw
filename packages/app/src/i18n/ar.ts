@@ -208,6 +208,8 @@ const ar: Messages = {
     showView: 'عرض {{name}}',
   },
   panes: {
+    wheelPan: 'عجلة التمرير: تحريك',
+    wheelZoom: 'عجلة التمرير: تكبير وتصغير',
     menu: 'عرض',
     name: { palette: 'لوحة العناصر', editor: 'محرر الشيفرة', inspector: 'الخصائص' },
     show: {

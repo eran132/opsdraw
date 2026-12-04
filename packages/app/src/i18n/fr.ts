@@ -215,6 +215,8 @@ const fr: Messages = {
     showView: 'Afficher {{name}}',
   },
   panes: {
+    wheelPan: 'Molette : déplacer',
+    wheelZoom: 'Molette : zoomer',
     menu: 'Affichage',
     name: { palette: 'Palette', editor: 'Éditeur de code', inspector: 'Propriétés' },
     show: {

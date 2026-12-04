@@ -19,6 +19,8 @@ import { HELP_LINKS } from './Dialogs';
 export const THEME_ICONS = { light: 'sun', dark: 'moon', system: 'monitor' } as const;
 
 interface Props {
+  wheelZoom: boolean;
+  onWheelZoom(zoom: boolean): void;
   fileName: string;
   dirty: boolean;
   legend: boolean;
@@ -139,6 +141,21 @@ export function AppBar(p: Props) {
               icon: 'rows-2',
               checked: layout.editorPosition === 'above',
               onSelect: () => setEditorPosition('above'),
+            },
+            { type: 'separator', id: 'sep-wheel' },
+            {
+              type: 'radio',
+              id: 'wheel-pan',
+              label: t('panes.wheelPan'),
+              checked: !p.wheelZoom,
+              onSelect: () => p.onWheelZoom(false),
+            },
+            {
+              type: 'radio',
+              id: 'wheel-zoom',
+              label: t('panes.wheelZoom'),
+              checked: p.wheelZoom,
+              onSelect: () => p.onWheelZoom(true),
             },
             { type: 'separator', id: 'sep-focus' },
             {
