@@ -4,7 +4,7 @@ All notable changes to OpsDraw. The format follows [Keep a Changelog](https://ke
 versions are those of the desktop app and the git tags. The `opsdraw` CLI and `opsdraw-mcp` server are
 versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the server).
 
-## Unreleased
+## 0.2.0 - 2026-12-05
 
 ### Added
 
