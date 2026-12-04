@@ -18,6 +18,9 @@ import { HELP_LINKS } from './Dialogs';
 
 export const THEME_ICONS = { light: 'sun', dark: 'moon', system: 'monitor' } as const;
 
+/** What an export writes: the 2D view or the isometric one, as SVG or PNG. */
+export type ExportKind = 'svg' | 'png' | 'iso-svg' | 'iso-png';
+
 interface Props {
   wheelZoom: boolean;
   onWheelZoom(zoom: boolean): void;
@@ -26,17 +29,19 @@ interface Props {
   legend: boolean;
   onLegend(on: boolean): void;
   onNew(): void;
+  onNewFromTemplate(): void;
   onOpen(): void;
   onSave(as: boolean): void;
   /** "Save", or "Download .mmd" when saving can only download a copy. */
   saveLabel: string;
   onImportIac(): void;
-  onExport(kind: 'svg' | 'png'): void;
+  onExport(kind: ExportKind): void;
   onLayout(direction: LayoutDirection): void;
   /** The direction of the auto layout that is running; both buttons wait while one runs. */
   layingOut?: LayoutDirection | null;
   onIconPacks(): void;
   onCommands(): void;
+  onFind(): void;
   onAbout(): void;
 }
 
@@ -60,6 +65,12 @@ export function AppBar(p: Props) {
           label={t('toolbar.file')}
           entries={[
             { id: 'new', label: t('toolbar.new'), icon: 'file-plus', onSelect: p.onNew },
+            {
+              id: 'new-template',
+              label: t('toolbar.newFromTemplate'),
+              icon: 'layout-template',
+              onSelect: p.onNewFromTemplate,
+            },
             {
               id: 'open',
               label: t('toolbar.open'),
@@ -105,6 +116,18 @@ export function AppBar(p: Props) {
               icon: 'file-image',
               onSelect: () => p.onExport('png'),
             },
+            {
+              id: 'iso-svg',
+              label: t('toolbar.exportIsoSvg'),
+              icon: 'file-code',
+              onSelect: () => p.onExport('iso-svg'),
+            },
+            {
+              id: 'iso-png',
+              label: t('toolbar.exportIsoPng'),
+              icon: 'file-image',
+              onSelect: () => p.onExport('iso-png'),
+            },
             { type: 'separator', id: 'sep' },
             {
               type: 'checkbox',
@@ -119,6 +142,14 @@ export function AppBar(p: Props) {
         <MenuButton
           label={t('panes.menu')}
           entries={[
+            {
+              id: 'find',
+              label: t('find.menu'),
+              icon: 'search',
+              shortcut: shortcut('Ctrl+F'),
+              onSelect: p.onFind,
+            },
+            { type: 'separator', id: 'sep-find' },
             ...PANE_IDS.map((id) => ({
               type: 'checkbox' as const,
               id,

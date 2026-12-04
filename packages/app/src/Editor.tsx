@@ -1,8 +1,10 @@
+import { useEffect, useMemo, useRef } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { EditorView } from '@codemirror/view';
 import { useTranslation } from 'react-i18next';
 import type { ParseError } from '@opsdraw/core';
 import { useTheme } from './theme';
+import { NO_LINES, selectionSync, showSelectionLines, type SyncLines } from './editorSync';
 
 interface Props {
   text: string;
@@ -14,6 +16,12 @@ interface Props {
   onConvert(): void;
   /** Gets the CodeMirror view, for the app to select a line in it. */
   viewRef?: React.RefObject<EditorView | null>;
+  /** Lines of the canvas selection, to mark (D22). */
+  selectionLines?: SyncLines;
+  /** Changes with the canvas selection; the marked line is then scrolled into view if needed. */
+  selectionKey?: string;
+  /** The user put the cursor on this 1-based line (debounced; not while typing). */
+  onCursorLine?(line: number): void;
 }
 
 const theme = EditorView.theme({
@@ -21,9 +29,36 @@ const theme = EditorView.theme({
   '.cm-scroller': { fontFamily: 'var(--font-mono)' },
 });
 
-export function Editor({ text, errors, onChange, onBlur, isFlowchart, onConvert, viewRef }: Props) {
+export function Editor({
+  text,
+  errors,
+  onChange,
+  onBlur,
+  isFlowchart,
+  onConvert,
+  viewRef,
+  selectionLines = NO_LINES,
+  selectionKey = '',
+  onCursorLine,
+}: Props) {
   const { t } = useTranslation();
   const dark = useTheme().resolved === 'dark';
+  const view = useRef<EditorView | null>(null);
+  const cursorLine = useRef(onCursorLine);
+  cursorLine.current = onCursorLine;
+  const extensions = useMemo(
+    () => [theme, EditorView.lineWrapping, selectionSync((line) => cursorLine.current?.(line))],
+    [],
+  );
+
+  // Runs after CodeMirror has taken the new text, so the line numbers match its document.
+  const shownKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!view.current) return;
+    const reveal = shownKey.current !== selectionKey;
+    shownKey.current = selectionKey;
+    showSelectionLines(view.current, selectionLines, reveal);
+  }, [selectionLines, selectionKey]);
   return (
     <section className="editor" aria-label="Mermaid">
       {/* Code is always left-to-right, even in RTL UI languages. */}
@@ -33,10 +68,12 @@ export function Editor({ text, errors, onChange, onBlur, isFlowchart, onConvert,
           onChange={onChange}
           height="100%"
           theme={dark ? 'dark' : 'light'}
-          extensions={[theme, EditorView.lineWrapping]}
+          extensions={extensions}
           basicSetup={{ foldGutter: false }}
-          onCreateEditor={(view) => {
-            if (viewRef) viewRef.current = view;
+          onCreateEditor={(created) => {
+            view.current = created;
+            if (viewRef) viewRef.current = created;
+            showSelectionLines(created, selectionLines, false);
           }}
         />
       </div>

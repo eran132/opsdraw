@@ -4,12 +4,15 @@ const ja: Messages = {
   app: { tagline: 'アーキテクチャをコードで' },
   toolbar: {
     new: '新規',
+    newFromTemplate: 'テンプレートから新規作成…',
     open: '開く…',
     save: '保存',
     saveAs: '名前を付けて保存…',
     importIac: 'インフラをインポート…',
     exportSvg: 'SVG をエクスポート',
     exportPng: 'PNG をエクスポート',
+    exportIsoSvg: '等角投影 SVG',
+    exportIsoPng: '等角投影 PNG',
     layoutRight: '自動レイアウト →',
     layoutDown: '自動レイアウト ↓',
     iconPacks: 'アイコンパック…',
@@ -135,6 +138,14 @@ const ja: Messages = {
     githubIcons:
       'GitHub と GitLab が表示できるのは組み込みアイコン（cloud、database、disk、internet、server）だけで、それ以外のアイコンはプレースホルダーになります。見たままの図を共有するには、エクスポートした SVG をこのファイルの隣にコミットしてください。',
     useBuiltins: '可能な限り組み込みアイコンを使う',
+    asGitHub: 'GitHub での表示',
+    asGitHubHint:
+      'GitHub や GitLab と同じ標準の Mermaid でプレビューを描画します（組み込みアイコン 5 種のみ、アイコンパックなし）',
+    asGitHubReplaced_one:
+      'この図の {{count}} 個のアイコンは GitHub では描画できず、疑問符で表示されます。',
+    asGitHubReplaced_other:
+      'この図の {{count}} 個のアイコンは GitHub では描画できず、疑問符で表示されます。',
+    asGitHubAllDrawn: 'この図のアイコンはすべて GitHub で描画されます。',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {
@@ -207,6 +218,20 @@ const ja: Messages = {
     legendOff: 'エクスポートから凡例を削除',
     toggleTheme: 'ダークモードを切り替え',
     showView: '{{name}} を表示',
+    groupGoTo: '移動',
+  },
+  find: {
+    label: 'ダイアグラム内を検索',
+    menu: '検索…',
+    placeholder: 'ノードと接続を検索',
+    count_one: '{{count}} 件',
+    count_other: '{{count}} 件',
+    none: '一致なし',
+    position: '{{n}} / {{total}}',
+    previous: '前の一致',
+    next: '次の一致',
+    close: '閉じる',
+    edgeHit: '{{label}}（{{from}} → {{to}}）',
   },
   panes: {
     wheelPan: 'ホイール：移動',
@@ -280,6 +305,50 @@ const ja: Messages = {
     deletedEdges: '{{n}} 件の接続を削除しました',
     pasted: '{{name}} を貼り付けました',
     pastedMore: '{{name}} とほか {{n}} 件を貼り付けました',
+  },
+  templates: {
+    title: 'テンプレートから始める',
+    intro:
+      '各テンプレートは配置と色付けが済んだ図で、自由に変更できます。新しい無題のドキュメントとして開きます。',
+    cancel: 'キャンセル',
+    items: {
+      threeTier: {
+        name: '3 層 Web アプリ',
+        description:
+          'CDN、WAF、ロードバランサーの背後に 2 台のアプリサーバー、データベース、キャッシュ。',
+      },
+      kubernetes: {
+        name: 'Kubernetes プラットフォーム',
+        description:
+          '名前空間と Gateway を持つクラスター、マネージドデータサービス、CI/CD と GitOps。',
+      },
+      eventDriven: {
+        name: 'イベント駆動',
+        description: 'API ゲートウェイと、キューとイベントストリームでつながる関数。',
+      },
+      dataPlatform: {
+        name: 'データプラットフォーム',
+        description:
+          '変更データキャプチャからストリーム、データレイク、データウェアハウス、ダッシュボードへ。',
+      },
+      homelab: {
+        name: 'ホームラボ',
+        description:
+          'ルーター、ファイアウォール、VLAN と、セルフホストのサービスを動かすハイパーバイザーホスト。',
+      },
+      hybrid: {
+        name: 'ハイブリッド (オンプレミスとクラウド)',
+        description: 'サイト間 VPN でクラウドリージョンにつながるデータセンター。',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: 'この図は空です',
+    message:
+      'テンプレートから始めるか、インフラのコードをインポートするか、既存の図を開いてください。',
+    template: 'テンプレートから始める',
+    open: '.mmd ファイルを開く',
+    hint: 'パレットからアイコンをドラッグするか {{shortcut}} を押します',
   },
   status: {
     saved: '保存しました',

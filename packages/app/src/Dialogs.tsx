@@ -11,13 +11,15 @@ export const HELP_LINKS = {
 };
 
 /** A modal dialog, in the page only while `open`; Escape or a button closes it via `onClose`. */
-function Modal({
+export function Modal({
   onClose,
   labelId,
+  className = 'dialog dialog-sm',
   children,
 }: {
   onClose(): void;
   labelId: string;
+  className?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -26,7 +28,7 @@ function Modal({
     if (d && !d.open) d.showModal();
   }, []);
   return (
-    <dialog ref={ref} className="dialog dialog-sm" aria-labelledby={labelId} onClose={onClose}>
+    <dialog ref={ref} className={className} aria-labelledby={labelId} onClose={onClose}>
       {children}
     </dialog>
   );

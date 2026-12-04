@@ -70,6 +70,12 @@ export interface Diagram {
   nodes: ArchNode[];
   edges: ArchEdge[];
   layout: Record<string, NodeLayout>;
+  /**
+   * Isometric tiers (stored as `%% @z <id> <n>`): whole numbers from `Z_TIER_MIN` to
+   * `Z_TIER_MAX`, relative to the parent group. Presentation, like layout: never part of the
+   * structure. Like `layout`, it may name ids that don't exist (lint reports them as `unknown-z`).
+   */
+  tiers?: Record<string, number>;
   /** Free-form `%%` comment lines, kept so a round trip does not drop them. */
   comments: string[];
 }
@@ -82,6 +88,16 @@ export interface ParseError {
 export interface ParseResult {
   diagram: Diagram;
   errors: ParseError[];
+}
+
+/** Range of a `%% @z` tier. */
+export const Z_TIER_MIN = -8;
+export const Z_TIER_MAX = 8;
+
+/** A tier as stored: a whole number clamped to the allowed range (0 for anything else). */
+export function clampTier(n: unknown): number {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return 0;
+  return Math.max(Z_TIER_MIN, Math.min(Z_TIER_MAX, Math.round(n))) || 0;
 }
 
 export const emptyDiagram = (): Diagram => ({ nodes: [], edges: [], layout: {}, comments: [] });
@@ -145,12 +161,16 @@ export function removeNode(diagram: Diagram, id: string): Diagram {
   const gone = descendantsOf(diagram, id);
   const layout = { ...diagram.layout };
   for (const g of gone) delete layout[g];
-  return {
+  const out: Diagram = {
     ...diagram,
     nodes: diagram.nodes.filter((n) => !gone.has(n.id)),
     edges: diagram.edges.filter((e) => !gone.has(e.from) && !gone.has(e.to)),
     layout,
   };
+  if (diagram.tiers) {
+    out.tiers = Object.fromEntries(Object.entries(diagram.tiers).filter(([k]) => !gone.has(k)));
+  }
+  return out;
 }
 
 /** Renames a node id everywhere it is referenced. */
@@ -161,10 +181,14 @@ export function renameNode(diagram: Diagram, from: string, to: string): Diagram 
     layout[to] = layout[from];
     delete layout[from];
   }
-  return {
+  const out: Diagram = {
     ...diagram,
     nodes: diagram.nodes.map((n) => ({ ...n, id: swap(n.id)!, parent: swap(n.parent) })),
     edges: diagram.edges.map((e) => ({ ...e, from: swap(e.from)!, to: swap(e.to)! })),
     layout,
   };
+  if (diagram.tiers) {
+    out.tiers = Object.fromEntries(Object.entries(diagram.tiers).map(([k, v]) => [swap(k)!, v]));
+  }
+  return out;
 }

@@ -354,7 +354,7 @@ server.registerTool(
   'validate',
   {
     title: 'Validate',
-    description: `Check Mermaid text, or a diagram file, without changing anything. Pass exactly one of path or mermaid. Returns the detected kind (architecture or flowchart), parse errors with line numbers, and lint issues ({severity, code, message, nodeId?, line?}): edges sharing a node side (port-conflict), unknown icons with suggestions, icons GitHub can't draw, empty groups, unconnected services. File format: call describe_format.`,
+    description: `Check Mermaid text, or a diagram file, without changing anything. Pass exactly one of path or mermaid. Returns the detected kind (architecture or flowchart), parse errors with line numbers, and lint issues ({severity, code, message, nodeId?, line?}): edges sharing a node side (port-conflict), edges GitHub's Mermaid lays out more than one grid step long (multi-hop-edge), unknown icons with suggestions, icons GitHub can't draw, empty groups, unconnected services. File format: call describe_format.`,
     inputSchema: {
       path: z.string().optional().describe('Diagram file to check'),
       mermaid: z.string().optional().describe('Mermaid text to check'),
