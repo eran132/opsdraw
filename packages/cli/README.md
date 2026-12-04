@@ -20,7 +20,7 @@ Or run it without installing: `npx opsdraw <command>`. Requires Node.js 20.19 or
 
 ```sh
 opsdraw import <path...> -o <out.mmd> [--recursive] [--include-all] [--direction right|down] [--title T] [--check]
-opsdraw export <in.mmd> -o <out.svg> [--theme light|dark|auto] [--legend]
+opsdraw export <in.mmd> -o <out.svg> [--theme light|dark|auto] [--legend] [--iso [--angle 0|90|180|270]]
 opsdraw validate <file.mmd...> [--strict]
 opsdraw diff <old.mmd> <new.mmd>
 opsdraw merge-driver <base> <ours> <theirs> [<path>]
@@ -74,6 +74,17 @@ SVG's `<metadata>`, so the OpsDraw app can reopen it.
 anything else is ignored) are drawn on groups and services, and crossing edges get a small line
 jump. `--legend` adds a box listing the icons used and which groups each color marks.
 
+`--iso` draws an isometric (2.5D) view of the same layout instead: groups become plates (a
+nested group stands on its parent), services become blocks with their icon on top, and edges run
+along their 2D routes. `--angle 90` (or 180, 270) looks at the diagram from another corner. A
+`%% @z <id> <n>` line (a whole number from -8 to 8, relative to the parent) raises or lowers a
+node, or a group with everything in it, by `n` tiers. Mermaid ignores the line, and the
+isometric SVG embeds the source like the flat one.
+
+```bash
+opsdraw export docs/architecture.mmd -o docs/architecture-iso.svg --iso --angle 90
+```
+
 PNG export is not supported in the CLI yet; use the OpsDraw app.
 
 ### validate
@@ -84,13 +95,15 @@ Parses each file and prints problems as `file:line: message`. Exits 1 if any fil
 Files that parse are also linted. Issues go to stderr as `file: <severity> [code] message`
 (`file:line: ...` when the issue belongs to one node):
 
-| Code            | Severity | Meaning                                                                        |
-| --------------- | -------- | ------------------------------------------------------------------------------ |
-| `port-conflict` | warning  | More than one edge uses the same side of a node; Mermaid allows one per side.  |
-| `unknown-icon`  | warning  | A built-in or `lucide:` icon that doesn't exist, with up to three suggestions. |
-| `github-icons`  | info     | Icons GitHub/GitLab can't draw (any `prefix:` icon); commit an exported SVG.   |
-| `empty-group`   | info     | A group with nothing inside.                                                   |
-| `isolated-node` | info     | A service with no edges, in a diagram that has at least three edges.           |
+| Code             | Severity | Meaning                                                                                     |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `port-conflict`  | warning  | More than one edge uses the same side of a node; Mermaid allows one per side.               |
+| `multi-hop-edge` | warning  | Edge spanning 2+ steps of the grid GitHub's Mermaid builds from edge sides; add a junction. |
+| `unknown-icon`   | warning  | A built-in or `lucide:` icon that doesn't exist, with up to three suggestions.              |
+| `unknown-z`      | warning  | A `%% @z` line for a node that doesn't exist.                                               |
+| `github-icons`   | info     | Icons GitHub/GitLab can't draw (any `prefix:` icon); commit an exported SVG.                |
+| `empty-group`    | info     | A group with nothing inside.                                                                |
+| `isolated-node`  | info     | A service with no edges, in a diagram that has at least three edges.                        |
 
 Lint issues don't change the exit code. With `--strict`, warnings exit 1 too; info issues never
 fail. Vendor icon prefixes (`aws:`, `azure:`, ...) are not checked.

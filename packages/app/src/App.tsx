@@ -11,8 +11,10 @@ import {
   emptyDiagram,
   importIac,
   makeId,
+  mapSourceLines,
   parseMermaid,
   renderDiagramSvg,
+  renderIsometricSvg,
   repickMovedSides,
   serializeArchitecture,
   type ArchNode,
@@ -27,21 +29,30 @@ import {
   type CanvasMenuActions,
   type LabelDraft,
   type PaletteItem,
+  type RevealTarget,
   type Selection,
+  sameSelection,
 } from './Canvas';
+import { FindBox } from './Find';
+import type { FindHit } from './findMatch';
 import { AboutDialog, ImportChoiceDialog, type ImportChoice } from './Dialogs';
+import { EmptyCanvas, TemplateDialog } from './TemplatePicker';
+import type { Template } from './templates/index';
 import { StatusBar, type Notice } from './StatusBar';
-import { Editor } from './Editor';
+import { Editor, selectLine } from './Editor';
 import { Inspector } from './Inspector';
 import { Palette, useIconTitle } from './Palette';
 import { storage } from './storage';
 import { Preview } from './Preview';
 import { StageBoundary } from './StageBoundary';
 import { resolveIcon, searchIcons } from './icons';
+import { nodeProblems, parseProblems, type Problem } from './problems';
+import { lintInBackground } from './lint';
+import { NodeProblemsContext } from './nodes';
 import { layoutDiagram } from './layout';
 import { PackDialog } from './PackDialog';
 import { LANGUAGES, chooseLanguage, isRtlLanguage } from './i18n';
-import { AppBar, THEME_ICONS } from './AppBar';
+import { AppBar, THEME_ICONS, type ExportKind } from './AppBar';
 import { CommandPalette, type Command } from './CommandPalette';
 import { shortcut } from './Menu';
 import { UiIcon } from './Icon';
@@ -85,6 +96,7 @@ import { SAMPLE } from './sample';
 import { sourceLine } from './edits';
 import { ConnectDialog } from './ConnectDialog';
 import { connectNodes, connectSourceBlock } from './connect';
+import { NO_LINES, selectionLines } from './editorSync';
 
 type Handle = OpenedFile['handle'];
 
@@ -98,6 +110,8 @@ export function App() {
   const [text, setTextState] = useState(SAMPLE);
   const [diagram, setDiagram] = useState<Diagram>(() => parseMermaid(SAMPLE).diagram);
   const [errors, setErrors] = useState<ParseError[]>([]);
+  /** The text `diagram` was parsed from, for the line numbers of its lint issues. */
+  const [diagramSource, setDiagramSource] = useState(SAMPLE);
   const [isFlowchart, setIsFlowchart] = useState(false);
   const [fileName, setFileName] = useState(t('file.untitled'));
   const [savedText, setSavedText] = useState(SAMPLE);
@@ -118,6 +132,7 @@ export function App() {
   /** Asking whether an import replaces the document or opens as a new one. */
   const [importAsk, setImportAsk] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   /** The document came from, or was saved to, a file; its draft is then kept under that name. */
   const [named, setNamed] = useState(false);
   /** Save writes straight back to the file (File System Access API or the desktop app). */
@@ -132,6 +147,10 @@ export function App() {
   const [commandsOpen, setCommandsOpen] = useState(false);
   /** The node "Connect to…" is open for (D17). */
   const [connectFrom, setConnectFrom] = useState<string | null>(null);
+  /** Find in diagram (Ctrl+F): open, what was typed (kept for next time), and a re-focus counter. */
+  const [find, setFind] = useState({ open: false, query: '', focus: 0 });
+  /** Centres a node or connection on the canvas; set by the canvas. */
+  const reveal = useRef<((target: RevealTarget) => void) | null>(null);
   /** Center of the visible canvas in diagram coordinates, when the canvas is shown. */
   const viewCenter = useRef<() => { x: number; y: number } | null>(() => null);
   const editorView = useRef<EditorView | null>(null);
@@ -159,6 +178,8 @@ export function App() {
   const parseTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Typed text the canvas has not caught up with yet. */
   const unparsed = useRef<string | null>(null);
+  /** The text has parse errors, so the canvas shows its last valid version, read-only (D24). */
+  const broken = useRef(false);
 
   /**
    * Text is the source of truth; the canvas follows the last version that parsed cleanly.
@@ -170,8 +191,10 @@ export function App() {
     const result = parseMermaid(next);
     setIsFlowchart(result.kind === 'flowchart');
     setErrors(result.errors);
+    broken.current = result.kind !== 'flowchart' && result.errors.length > 0;
     if (result.kind !== 'architecture' || result.errors.length) return undefined;
     setDiagram(result.diagram);
+    setDiagramSource(next);
     return result.diagram;
   }, []);
 
@@ -204,6 +227,31 @@ export function App() {
 
   useEffect(() => () => clearTimeout(parseTimer.current), []);
 
+  // Problems (D27): the parse errors, or once the text parses, `opsdraw validate`'s lint issues.
+  // Lint follows the debounced parse and runs in a worker, so typing never waits for it.
+  const [lintIssues, setLintIssues] = useState<Problem[]>([]);
+  useEffect(() => {
+    if (errors.length || isFlowchart) return;
+    let current = true;
+    void lintInBackground(diagram, diagramSource).then((found) => {
+      if (current && found) setLintIssues(found);
+    });
+    return () => {
+      current = false;
+    };
+  }, [diagram, diagramSource, errors.length, isFlowchart]);
+  const problems = useMemo(
+    () => (isFlowchart ? [] : errors.length ? parseProblems(errors) : lintIssues),
+    [isFlowchart, errors, lintIssues],
+  );
+  // The badges keep their identity while their messages stay the same, so the nodes don't
+  // re-render on every parse.
+  const badges = useMemo(() => nodeProblems(problems), [problems]);
+  const badgesKey = JSON.stringify([...badges]);
+  const nodeBadges = useMemo(() => badges, [badgesKey]);
+  /** The canvas shows the last valid version while the text does not parse (D24). */
+  const stale = errors.length > 0 && !isFlowchart;
+
   /** Makes the diagram the document, as one undo step; returns its text. */
   const applyDiagram = useCallback((d: Diagram): string => {
     // The diagram's text replaces whatever was typed, so a pending parse is moot.
@@ -213,8 +261,10 @@ export function App() {
     redo.current = [];
     setDiagram(d);
     setErrors([]);
+    broken.current = false;
     setIsFlowchart(false);
     const next = serializeArchitecture(d);
+    setDiagramSource(next);
     setTextState(next);
     textRef.current = next;
     return next;
@@ -254,8 +304,27 @@ export function App() {
    * resize), edges with a moved end get their sides re-picked, so lined-up nodes get a straight
    * edge, and routes that no longer fit are dropped.
    */
+  /**
+   * True, with a status message saying why, while the text does not parse: an edit would write
+   * the last valid diagram back over what was typed. Typing still waiting for its parse counts.
+   */
+  const readOnlyNow = useCallback(() => {
+    flushParse();
+    if (broken.current) flash(t('problems.readOnly'));
+    return broken.current;
+  }, [flash, flushParse, t]);
+
+  /** Opens "Connect to…" for a node, unless the canvas is read-only (D24). */
+  const openConnect = useCallback(
+    (id: string) => {
+      if (!readOnlyNow()) setConnectFrom(id);
+    },
+    [readOnlyNow],
+  );
+
   const editDiagram = useCallback(
     (d: Diagram, action?: CanvasAction) => {
+      if (readOnlyNow()) return;
       const before = diagramRef.current;
       const next = repickMovedSides(before, d);
       const after = applyDiagram(next);
@@ -263,7 +332,7 @@ export function App() {
       const message = changeNotice(before, next, action, t);
       if (message) flash(message, after);
     },
-    [applyDiagram, flash, t],
+    [applyDiagram, flash, readOnlyNow, t],
   );
 
   /**
@@ -520,19 +589,33 @@ export function App() {
   /** Save downloads a copy: no file to write back to, and no way to pick one. */
   const downloads = !writable && !canPickSaveLocation;
 
-  function doNew() {
-    if (!confirmDiscard()) return;
+  /** Replaces the document with a new, untitled one holding `next` (nothing to save yet). */
+  function newDocument(next: string) {
     forgetOffer();
     void dropDraft();
-    const blank = serializeArchitecture(emptyDiagram());
     handle.current = undefined;
     setFileName(t('file.untitled'));
     setNamed(false);
     setWritable(false);
-    setSavedText(blank);
+    setSavedText(next);
     undo.current = [];
+  }
+
+  function doNew() {
+    if (!confirmDiscard()) return;
+    const blank = serializeArchitecture(emptyDiagram());
+    newDocument(blank);
     setText(blank);
     setSelection(null);
+  }
+
+  /** A template opens as a new untitled document; it never writes to the open file. */
+  function doNewFromTemplate(template: Template) {
+    if (!confirmDiscard()) return;
+    setTemplatesOpen(false);
+    newDocument(template.text);
+    setView('canvas');
+    void loadText(template.text);
   }
 
   function recoverDraft() {
@@ -590,6 +673,7 @@ export function App() {
   }
 
   async function doLayout(direction: LayoutDirection) {
+    if (readOnlyNow()) return;
     const current = flushParse() ?? diagram;
     const after = applyDiagram(await layoutDiagram(current, direction));
     flash(t('status.laidOut'), after);
@@ -606,23 +690,26 @@ export function App() {
   /**
    * Exports are drawn from the canvas geometry, so they match what you see (Mermaid's own
    * renderer ignores stored positions). Both formats embed the source and can be reopened.
+   * The isometric exports are drawn from the same geometry, in 2.5D.
    */
-  async function doExport(kind: 'svg' | 'png') {
-    const base = fileName.replace(/\.(mmd|mermaid|md)$/i, '');
-    const theme = kind === 'svg' ? 'auto' : 'light';
+  async function doExport(kind: ExportKind) {
+    const iso = kind === 'iso-svg' || kind === 'iso-png';
+    const asSvg = kind === 'svg' || kind === 'iso-svg';
+    const base = fileName.replace(/\.(mmd|mermaid|md)$/i, '') + (iso ? '-iso' : '');
     const current = flushParse() ?? diagram;
-    const svg = renderDiagramSvg(current, {
+    const options = {
       resolveIcon,
-      theme,
+      theme: asSvg ? ('auto' as const) : ('light' as const),
       legend,
       legendTitle: t('toolbar.legend'),
-    });
-    if (kind === 'svg') download(new Blob([svg], { type: 'image/svg+xml' }), `${base}.svg`);
+    };
+    const svg = iso ? renderIsometricSvg(current, options) : renderDiagramSvg(current, options);
+    if (asSvg) download(new Blob([svg], { type: 'image/svg+xml' }), `${base}.svg`);
     else download(await svgToPngWithSource(svg, serializeArchitecture(current)), `${base}.png`);
   }
 
   const pickIcon = (icon: string) => {
-    if (selection?.type !== 'node') return;
+    if (selection?.type !== 'node' || readOnlyNow()) return;
     const node = diagram.nodes.find((n) => n.id === selection.id);
     if (!node || node.kind === 'junction') return;
     applyDiagram({
@@ -633,6 +720,7 @@ export function App() {
 
   /** Adds a node in the middle of the visible canvas and selects it. */
   function addNode(item: PaletteItem) {
+    if (readOnlyNow()) return;
     const current = flushParse() ?? diagramRef.current;
     const id = makeId(
       item.kind === 'junction' ? 'junction' : item.label.toLowerCase(),
@@ -680,6 +768,54 @@ export function App() {
     if (!isOpen(s.layout, id, s.narrow, s.autoInspector)) setPaneOpen(id, true);
   };
 
+  /** Shows the code editor and selects a line in it. */
+  const goToLine = (line: number) => {
+    showPane('editor');
+    // A panel that was hidden can take the focus once it is drawn.
+    requestAnimationFrame(() => {
+      if (editorView.current) selectLine(editorView.current, line);
+    });
+  };
+  // Selection is linked both ways between the editor and the canvas (D22).
+  // The lines are looked up again when the selection changes or the text is parsed, not on every
+  // key: while typing, the editor carries its marks along with the text.
+  const linesOfSelection = useMemo(
+    () =>
+      selection && !isFlowchart
+        ? selectionLines(mapSourceLines(textRef.current), selection)
+        : NO_LINES,
+    // `diagram` and `errors` change on each parse, when `textRef` holds the parsed text.
+    [selection, isFlowchart, diagram, errors],
+  );
+  const selectionKey = useMemo(() => JSON.stringify(selection), [selection]);
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  /** Pans the canvas to an item when it is out of view; set by the canvas. */
+  const ensureVisible = useRef<((s: Selection) => void) | null>(null);
+  /** The cursor rests on a line: its item is selected as a click on the canvas would. */
+  const onCursorLine = useCallback(
+    (line: number) => {
+      const d = flushParse() ?? diagramRef.current;
+      const map = mapSourceLines(textRef.current);
+      const item = map.at.get(line);
+      // A line without an item leaves the selection alone.
+      if (!item) return;
+      let next: Selection;
+      if (item.type === 'node') {
+        if (!d.nodes.some((n) => n.id === item.id)) return;
+        next = { type: 'node', id: item.id };
+      } else {
+        // While the text does not parse, the canvas shows older connections; their numbers differ.
+        if (map.edges.length !== d.edges.length) return;
+        next = { type: 'edge', index: item.index };
+      }
+      if (!sameSelection(next, selectionRef.current)) setSelection(next);
+      // Once the canvas has drawn it.
+      requestAnimationFrame(() => ensureVisible.current?.(next));
+    },
+    [flushParse],
+  );
+
   /** What the canvas context menu does outside the canvas. */
   const menuActions: CanvasMenuActions = {
     add: () => setCommandsOpen(true),
@@ -700,7 +836,7 @@ export function App() {
         view.focus();
       });
     },
-    connect: setConnectFrom,
+    connect: openConnect,
     changeIcon() {
       showPane('inspector');
       requestAnimationFrame(() => {
@@ -710,6 +846,31 @@ export function App() {
       });
     },
   };
+
+  /** Selects a node or connection, as a click does, and brings it into view (Find, Go to). */
+  const goTo = useCallback((target: RevealTarget) => {
+    setView('canvas');
+    setSelection(target);
+    reveal.current?.(target);
+  }, []);
+
+  const openFind = useCallback(() => {
+    setView('canvas');
+    setCommandsOpen(false);
+    setFind((f) => ({ ...f, open: true, focus: f.focus + 1 }));
+  }, []);
+
+  /** Escape: the box goes and the keyboard is back on the canvas, with what Find selected. */
+  const closeFind = useCallback(() => {
+    setFind((f) => ({ ...f, open: false }));
+    document.querySelector<HTMLElement>('.canvas')?.focus({ preventScroll: true });
+  }, []);
+
+  const pickHit = useCallback(
+    (hit: FindHit) =>
+      goTo(hit.type === 'node' ? { type: 'node', id: hit.id } : { type: 'edge', index: hit.index }),
+    [goTo],
+  );
 
   // Narrow windows: the properties panel opens while something is selected (see panes.ts).
   useEffect(() => setAutoInspector(selection !== null), [selection]);
@@ -739,6 +900,14 @@ export function App() {
   }, [panes.layout.focus, focusStatus, flash]);
   const commands: Command[] = [
     { id: 'new', label: t('toolbar.new'), group: actions, icon: 'file-plus', run: doNew },
+    {
+      id: 'new-template',
+      label: t('toolbar.newFromTemplate'),
+      group: actions,
+      icon: 'layout-template',
+      keywords: 'template starter example new',
+      run: () => setTemplatesOpen(true),
+    },
     {
       id: 'open',
       label: t('toolbar.open'),
@@ -788,6 +957,22 @@ export function App() {
       run: () => void doExport('png'),
     },
     {
+      id: 'export-iso-svg',
+      label: t('toolbar.exportIsoSvg'),
+      group: actions,
+      icon: 'file-code',
+      keywords: 'export isometric svg 3d 2.5d',
+      run: () => void doExport('iso-svg'),
+    },
+    {
+      id: 'export-iso-png',
+      label: t('toolbar.exportIsoPng'),
+      group: actions,
+      icon: 'file-image',
+      keywords: 'export isometric png 3d 2.5d',
+      run: () => void doExport('iso-png'),
+    },
+    {
       id: 'legend',
       label: legend ? t('commands.legendOff') : t('commands.legendOn'),
       group: actions,
@@ -803,7 +988,7 @@ export function App() {
             group: actions,
             icon: 'cable',
             keywords: 'connect link edge connection',
-            run: () => setConnectFrom(selection.id),
+            run: () => openConnect(selection.id),
           },
         ]
       : []),
@@ -822,6 +1007,15 @@ export function App() {
       icon: 'arrow-down-from-line',
       keywords: 'auto layout',
       run: () => void doLayout('DOWN'),
+    },
+    {
+      id: 'find',
+      label: t('find.label'),
+      group: actions,
+      icon: 'search',
+      shortcut: shortcut('Ctrl+F'),
+      keywords: 'find search go to node',
+      run: openFind,
     },
     {
       id: 'view-canvas',
@@ -924,6 +1118,24 @@ export function App() {
     // addCommand only closes over t (through titleOf) and stable refs and setters.
     [titleOf],
   );
+  /** Nodes and groups of the diagram, under "Go to", once the user types. */
+  const goToGroup = t('commands.groupGoTo');
+  const paletteExtra = useMemo(
+    () => (query: string) => [
+      ...diagram.nodes
+        .filter((n) => n.kind !== 'junction')
+        .map((n): Command => ({
+          id: `goto:${n.id}`,
+          label: n.label || n.id,
+          group: goToGroup,
+          ...(n.kind === 'group' ? { icon: 'group' } : { iconRef: n.icon ?? 'lucide:box' }),
+          keywords: `${n.id} go to`,
+          run: () => goTo({ type: 'node', id: n.id }),
+        })),
+      ...searchCommands(query),
+    ],
+    [diagram, goTo, goToGroup, searchCommands],
+  );
 
   // Shortcuts. Undo/redo here covers canvas edits; the code editor keeps its own history.
   useEffect(() => {
@@ -943,6 +1155,15 @@ export function App() {
         e.preventDefault();
         if (pane === 'focus') setFocusMode(!getPanes().layout.focus);
         else togglePane(pane);
+      } else if (findKey(e)) {
+        // Taken on the canvas, the palette and with nothing focused; the code editor keeps its own
+        // search, and text fields elsewhere the browser's.
+        const target = e.target as HTMLElement;
+        if (e.defaultPrevented || target.closest('.cm-editor')) return;
+        const own = target.closest('.canvas, .pane-palette, .find-box, .command-palette');
+        if (!own && target !== document.body) return;
+        e.preventDefault();
+        openFind();
       } else if (key === 'k' && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         setCommandsOpen((open) => !open);
@@ -981,6 +1202,7 @@ export function App() {
         legend={legend}
         onLegend={setLegend}
         onNew={doNew}
+        onNewFromTemplate={() => setTemplatesOpen(true)}
         onOpen={() => void doOpen()}
         onSave={(as) => void doSave(as)}
         saveLabel={downloads ? t('toolbar.download') : t('toolbar.save')}
@@ -989,6 +1211,7 @@ export function App() {
         onLayout={(direction) => void doLayout(direction)}
         onIconPacks={() => setPacksOpen(true)}
         onCommands={() => setCommandsOpen(true)}
+        onFind={openFind}
         onAbout={() => setAboutOpen(true)}
       />
 
@@ -1036,12 +1259,15 @@ export function App() {
           editor={
             <Editor
               text={text}
-              errors={errors}
+              problems={problems}
               onChange={onType}
               onBlur={flushParse}
               isFlowchart={isFlowchart}
               onConvert={() => void doConvert()}
               viewRef={editorView}
+              selectionLines={linesOfSelection}
+              selectionKey={selectionKey}
+              onCursorLine={onCursorLine}
             />
           }
           stage={
@@ -1053,27 +1279,62 @@ export function App() {
                 </span>
                 <span className="stage-bar-divider" />
                 <ViewTabs view={view} onView={setView} />
+                {stale && (
+                  <button
+                    type="button"
+                    className="sm stale-badge"
+                    data-tooltip={t('problems.readOnly')}
+                    onClick={() => goToLine(errors[0]!.line)}
+                  >
+                    <UiIcon name="circle-alert" size={14} />
+                    <span className="stale-badge-text">
+                      {t('problems.stale', { count: errors.length })}
+                    </span>
+                  </button>
+                )}
                 <span className="stage-bar-spacer" />
                 <span className="stage-bar-group tip-end">
                   <FocusToggle />
                   <PaneToggle id="inspector" />
                 </span>
               </div>
-              <div className="stage-body">
+              <div className="stage-body" data-stale={stale || undefined}>
                 <StageBoundary>
                   {/* The canvas stays mounted behind the preview, so switching keeps its view,
                       its selection and its React Flow state. */}
-                  <Canvas
-                    wheelZoom={wheelZoom}
-                    diagram={diagram}
-                    onChange={editDiagram}
-                    selection={selection}
-                    onSelect={setSelection}
-                    fitKey={fitKey}
-                    onLabelDraft={setLabelDraft}
-                    active={view === 'canvas'}
-                    menuActions={menuActions}
-                  />
+                  <NodeProblemsContext.Provider value={nodeBadges}>
+                    <Canvas
+                      wheelZoom={wheelZoom}
+                      diagram={diagram}
+                      onChange={editDiagram}
+                      selection={selection}
+                      onSelect={setSelection}
+                      fitKey={fitKey}
+                      onLabelDraft={setLabelDraft}
+                      active={view === 'canvas'}
+                      menuActions={menuActions}
+                      readOnly={stale}
+                      ensureVisibleRef={ensureVisible}
+                      revealRef={reveal}
+                    />
+                  </NodeProblemsContext.Provider>
+                  {view === 'canvas' && diagram.nodes.length === 0 && (
+                    <EmptyCanvas
+                      onTemplate={() => setTemplatesOpen(true)}
+                      onImport={doImportIac}
+                      onOpen={() => void doOpen()}
+                    />
+                  )}
+                  {find.open && view === 'canvas' && (
+                    <FindBox
+                      diagram={diagram}
+                      query={find.query}
+                      onQuery={(query) => setFind((f) => ({ ...f, query }))}
+                      onPick={pickHit}
+                      onClose={closeFind}
+                      focusKey={find.focus}
+                    />
+                  )}
                   {view === 'preview' && (
                     <Preview
                       text={text}
@@ -1086,14 +1347,20 @@ export function App() {
             </section>
           }
           inspector={
-            <Inspector
-              diagram={diagram}
-              selection={selection}
-              onChange={editDiagram}
-              onSelect={setSelection}
-              labelDraft={labelDraft}
-              onConnect={setConnectFrom}
-            />
+            <>
+              {stale && <p className="inspector-lock">{t('problems.readOnly')}</p>}
+              {/* Disabled while the canvas shows the last valid version (D24). */}
+              <fieldset className="inspector-fieldset" disabled={stale}>
+                <Inspector
+                  diagram={diagram}
+                  selection={selection}
+                  onChange={editDiagram}
+                  onSelect={setSelection}
+                  labelDraft={labelDraft}
+                  onConnect={openConnect}
+                />
+              </fieldset>
+            </>
           }
         />
         <ViewCenter target={viewCenter} />
@@ -1116,11 +1383,18 @@ export function App() {
         }}
       />
       <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      <TemplateDialog
+        open={templatesOpen}
+        onChoose={(template) => {
+          if (template) doNewFromTemplate(template);
+          else setTemplatesOpen(false);
+        }}
+      />
       {commandsOpen && (
         <CommandPalette
           onClose={() => setCommandsOpen(false)}
           commands={commands}
-          extra={searchCommands}
+          extra={paletteExtra}
         />
       )}
       {connectFrom && (
@@ -1175,6 +1449,13 @@ const PANE_COMMAND_ICONS: Record<PaneId, string> = {
   editor: 'code-xml',
   inspector: 'panel-right',
 };
+
+/** Ctrl/⌘+F, also on keyboard layouts whose F key types another letter. */
+function findKey(e: KeyboardEvent): boolean {
+  if (e.shiftKey || e.altKey) return false;
+  const key = e.key.toLowerCase();
+  return key === 'f' || (!/^[a-z]$/.test(key) && e.code === 'KeyF');
+}
 
 /**
  * Layout shortcuts: Ctrl+B palette, Ctrl+\ code editor, Ctrl+. properties, Ctrl+Shift+F focus

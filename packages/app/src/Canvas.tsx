@@ -39,6 +39,7 @@ import { CanvasActionsContext, nodeTypes, type ArchFlowNode } from './nodes';
 import { edgeTypes } from './edges';
 import { LabelEditContext, cleanLabelInput, type EditTarget } from './LabelEditor';
 import { useTheme } from './theme';
+import { VIEW_ANIMATION_MS, useReducedMotion } from './useReducedMotion';
 import { copySelection, cutSelection, duplicateSelection, pasteClipboard } from './clipboard';
 import { ContextMenu, shortcut, type MenuEntry } from './Menu';
 import {
@@ -164,7 +165,19 @@ interface Props {
   active?: boolean;
   /** Context menu items that reach outside the canvas; without them those items are left out. */
   menuActions?: CanvasMenuActions;
+  /**
+   * The canvas shows the last valid version of a text that does not parse (D24): anything that
+   * would write it back over the text is off. Selecting, panning and zooming still work.
+   */
+  readOnly?: boolean;
+  /** Set to a function that pans to an item when it is out of view (for the editor, D22). */
+  ensureVisibleRef?: React.RefObject<((s: Selection) => void) | null>;
+  /** Set by the canvas: centres a node or connection in the view (Find, Go to). */
+  revealRef?: React.RefObject<((target: RevealTarget) => void) | null>;
 }
+
+/** What Find and Go to bring into view. */
+export type RevealTarget = { type: 'node'; id: string } | { type: 'edge'; index: number };
 
 function depthOf(d: Diagram, n: ArchNode, byId?: Map<string, ArchNode>): number {
   const find = (id: string) => byId?.get(id) ?? d.nodes.find((x) => x.id === id);
@@ -280,6 +293,9 @@ export function Canvas({
   onLabelDraft,
   active = true,
   menuActions,
+  readOnly = false,
+  ensureVisibleRef,
+  revealRef,
 }: Props) {
   // Lets the e2e suite check the error boundary around the stage.
   if ((window as { opsdrawCrashCanvas?: boolean }).opsdrawCrashCanvas)
@@ -288,6 +304,8 @@ export function Canvas({
   const rf = useReactFlow<ArchFlowNode>();
   const store = useStoreApi<ArchFlowNode>();
   const theme = useTheme().resolved;
+  // A view move the user asks for glides, unless the OS asks for reduced motion (D38).
+  const viewDuration = useReducedMotion() ? 0 : VIEW_ANIMATION_MS;
   const selectedKey = selectedNodeIds(selection).join('\n');
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
@@ -313,6 +331,8 @@ export function Canvas({
   const container = useRef<HTMLDivElement>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
 
   useEffect(() => {
     const next = toFlowNodes(diagram, new Set(selectedKey ? selectedKey.split('\n') : []), names);
@@ -351,41 +371,48 @@ export function Canvas({
   /**
    * Fits the diagram into the canvas, but not below MIN_FIT_ZOOM: small text is unreadable and
    * the minimap shows the rest. A diagram that does not fit at that zoom is centred on its
-   * top-left group (or its top-left node when it has no groups).
+   * top-left group (or its top-left node when it has no groups). Automatic re-fits jump; a fit
+   * the user asked for passes a `duration` to glide there.
    */
-  const fit = useCallback(() => {
-    const el = container.current;
-    const all = rf.getNodes();
-    if (!el || !el.clientWidth || !el.clientHeight || !all.length) {
-      void rf.fitView({ padding: FIT_PADDING });
-      return;
-    }
-    const { clientWidth: w, clientHeight: h } = el;
-    const whole = getViewportForBounds(rf.getNodesBounds(all), w, h, 0.1, 2, FIT_PADDING);
-    if (whole.zoom >= MIN_FIT_ZOOM) {
-      void rf.setViewport(whole);
-      return;
-    }
-    const topLevel = all.filter((n) => !n.parentId);
-    const groups = topLevel.filter((n) => n.type === 'group');
-    let anchor: { x: number; y: number; w: number; h: number } | null = null;
-    for (const n of groups.length ? groups : topLevel) {
-      const r = rectOf(n.id);
-      if (r && (!anchor || r.x + r.y < anchor.x + anchor.y)) anchor = r;
-    }
-    if (!anchor) return;
-    const z = MIN_FIT_ZOOM;
-    // Centred along each axis where the anchor fits, else its start edge just inside the canvas.
-    const along = (start: number, size: number, room: number) =>
-      size * z <= room - 2 * FIT_MARGIN
-        ? room / 2 - (start + size / 2) * z
-        : FIT_MARGIN - start * z;
-    void rf.setViewport({
-      x: along(anchor.x, anchor.w, w),
-      y: along(anchor.y, anchor.h, h),
-      zoom: z,
-    });
-  }, [rf, rectOf]);
+  const fit = useCallback(
+    (duration = 0) => {
+      const el = container.current;
+      const all = rf.getNodes();
+      if (!el || !el.clientWidth || !el.clientHeight || !all.length) {
+        void rf.fitView({ padding: FIT_PADDING, duration });
+        return;
+      }
+      const { clientWidth: w, clientHeight: h } = el;
+      const whole = getViewportForBounds(rf.getNodesBounds(all), w, h, 0.1, 2, FIT_PADDING);
+      if (whole.zoom >= MIN_FIT_ZOOM) {
+        void rf.setViewport(whole, { duration });
+        return;
+      }
+      const topLevel = all.filter((n) => !n.parentId);
+      const groups = topLevel.filter((n) => n.type === 'group');
+      let anchor: { x: number; y: number; w: number; h: number } | null = null;
+      for (const n of groups.length ? groups : topLevel) {
+        const r = rectOf(n.id);
+        if (r && (!anchor || r.x + r.y < anchor.x + anchor.y)) anchor = r;
+      }
+      if (!anchor) return;
+      const z = MIN_FIT_ZOOM;
+      // Centred along each axis where the anchor fits, else its start edge just inside the canvas.
+      const along = (start: number, size: number, room: number) =>
+        size * z <= room - 2 * FIT_MARGIN
+          ? room / 2 - (start + size / 2) * z
+          : FIT_MARGIN - start * z;
+      void rf.setViewport(
+        {
+          x: along(anchor.x, anchor.w, w),
+          y: along(anchor.y, anchor.h, h),
+          zoom: z,
+        },
+        { duration },
+      );
+    },
+    [rf, rectOf],
+  );
 
   useEffect(() => {
     fitting.current = true;
@@ -520,6 +547,56 @@ export function Canvas({
     },
     [itemElement, revealItem],
   );
+
+  // Pans, keeping the zoom, to put an item in the middle when it is out of view; an item already
+  // wholly in view stays where it is. A pan counts as the user moving the view (D20).
+  useEffect(() => {
+    if (!ensureVisibleRef) return;
+    ensureVisibleRef.current = (s: Selection) => {
+      const el = container.current;
+      if (!el || !activeRef.current || !el.clientWidth || !s) return;
+      let box: { x: number; y: number; w: number; h: number } | null = null;
+      if (s.type === 'edge') {
+        const e = diagramRef.current.edges[s.index];
+        const a = e && rectOf(e.from);
+        const b = e && rectOf(e.to);
+        if (!e || !a || !b) return;
+        // Its middle: the middle bend of a stored route, else halfway between the two nodes.
+        const mid = e.route?.length
+          ? e.route[Math.floor(e.route.length / 2)]!
+          : { x: (a.x + a.w / 2 + b.x + b.w / 2) / 2, y: (a.y + a.h / 2 + b.y + b.h / 2) / 2 };
+        box = { x: mid.x - 24, y: mid.y - 24, w: 48, h: 48 };
+      } else {
+        for (const id of selectedNodeIds(s)) {
+          const r = rectOf(id);
+          if (!r) continue;
+          box = box
+            ? {
+                x: Math.min(box.x, r.x),
+                y: Math.min(box.y, r.y),
+                w: Math.max(box.x + box.w, r.x + r.w) - Math.min(box.x, r.x),
+                h: Math.max(box.y + box.h, r.y + r.h) - Math.min(box.y, r.y),
+              }
+            : r;
+        }
+      }
+      if (!box) return;
+      const { x, y, zoom } = rf.getViewport();
+      const left = -x / zoom;
+      const top = -y / zoom;
+      const inView =
+        box.x >= left &&
+        box.y >= top &&
+        box.x + box.w <= left + el.clientWidth / zoom &&
+        box.y + box.h <= top + el.clientHeight / zoom;
+      if (inView) return;
+      onUserMove();
+      void rf.setCenter(box.x + box.w / 2, box.y + box.h / 2, { zoom });
+    };
+    return () => {
+      ensureVisibleRef.current = null;
+    };
+  }, [ensureVisibleRef, rectOf, rf, onUserMove]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange<ArchFlowNode>[]) => setNodes((ns) => applyNodeChanges(changes, ns)),
@@ -681,8 +758,48 @@ export function Canvas({
   /** Fits the whole diagram, and keeps it fitted as the canvas resizes, as on load. */
   const fitDiagram = useCallback(() => {
     userMoved.current = false;
-    fit();
-  }, [fit]);
+    fit(viewDuration);
+  }, [fit, viewDuration]);
+
+  /**
+   * Centres a node or connection (a connection on the middle between its ends). The zoom stays
+   * unless it is below MIN_FIT_ZOOM, where labels get hard to read. Counts as the user moving the
+   * view (D20), so a later re-fit does not take it away again.
+   */
+  const reveal = useCallback(
+    (target: RevealTarget) => {
+      const centre = (id: string) => {
+        const r = rectOf(id);
+        // A node not drawn yet (large diagrams draw only what is in view) has no size.
+        return r && { x: r.x + (r.w || SERVICE_SIZE.w) / 2, y: r.y + (r.h || SERVICE_SIZE.h) / 2 };
+      };
+      let at: { x: number; y: number } | null = null;
+      if (target.type === 'node') at = centre(target.id);
+      else {
+        const e = diagramRef.current.edges[target.index];
+        const a = e && centre(e.from);
+        const b = e && centre(e.to);
+        if (a && b) at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      }
+      if (!at) return;
+      fitting.current = false;
+      userMoved.current = true;
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      void rf.setCenter(at.x, at.y, {
+        zoom: Math.max(rf.getZoom(), MIN_FIT_ZOOM),
+        duration: still ? 0 : 200,
+      });
+    },
+    [rectOf, rf],
+  );
+
+  useEffect(() => {
+    if (!revealRef) return;
+    revealRef.current = reveal;
+    return () => {
+      revealRef.current = null;
+    };
+  }, [reveal, revealRef]);
 
   /** Shift+1 fits the diagram, Shift+2 the selection, Shift+0 zooms to 100%. */
   const viewKey = useCallback(
@@ -695,17 +812,21 @@ export function Canvas({
         const ids = selectedNodeIds(selectionRef.current);
         if (!ids.length) return false;
         userMoved.current = true;
-        void rf.fitView({ nodes: ids.map((id) => ({ id })), padding: 0.15 });
+        void rf.fitView({
+          nodes: ids.map((id) => ({ id })),
+          padding: 0.15,
+          duration: viewDuration,
+        });
         return true;
       }
       if (code === 'Digit0') {
         userMoved.current = true;
-        void rf.zoomTo(1);
+        void rf.zoomTo(1, { duration: viewDuration });
         return true;
       }
       return false;
     },
-    [fitDiagram, rf],
+    [fitDiagram, rf, viewDuration],
   );
 
   const onDrop = useCallback(
@@ -713,6 +834,7 @@ export function Canvas({
       const raw = event.dataTransfer.getData(DRAG_MIME);
       if (!raw) return;
       event.preventDefault();
+      if (readOnlyRef.current) return;
       const item = JSON.parse(raw) as PaletteItem;
       const d = diagramRef.current;
       const point = rf.screenToFlowPosition({ x: event.clientX, y: event.clientY });
@@ -790,6 +912,7 @@ export function Canvas({
   const clipboardAction = useCallback(
     /** `at`: where to paste (flow coordinates), instead of the pointer. */
     async (key: 'd' | 'c' | 'x' | 'v', at?: { x: number; y: number }) => {
+      if (readOnlyRef.current && key !== 'c') return;
       const d = diagramRef.current;
       let ids = nodesRef.current.filter((n) => n.selected).map((n) => n.id);
       // A shortcut pressed right after a click can arrive before the canvas state re-renders.
@@ -838,6 +961,7 @@ export function Canvas({
   const startEdit = useCallback(
     (target: EditTarget) => {
       commitNudge();
+      if (readOnlyRef.current) return false;
       if (target.type === 'node') {
         const n = diagramRef.current.nodes.find((x) => x.id === target.id);
         if (!n || n.kind === 'junction') return false;
@@ -1416,6 +1540,7 @@ export function Canvas({
         }
         return;
       }
+      if (readOnlyRef.current) return;
       // On a focused node or connection that isn't selected, the arrows have nothing to move: the
       // selection elsewhere stays where it is.
       if (item && !isSelected(item)) {
@@ -1599,6 +1724,7 @@ export function Canvas({
           ref={container}
           className="canvas"
           data-active={active}
+          data-readonly={readOnly || undefined}
           // Hidden behind the preview: out of the tab order and the accessibility tree.
           inert={!active}
           dir="ltr"
@@ -1657,7 +1783,9 @@ export function Canvas({
             onEdgeDoubleClick={(_, edge) => startEdit({ type: 'edge', id: edge.id })}
             connectionMode={ConnectionMode.Loose}
             // React Flow listens for Delete on the whole document; not while the canvas is hidden.
-            deleteKeyCode={active ? DELETE_KEYS : null}
+            deleteKeyCode={active && !readOnly ? DELETE_KEYS : null}
+            nodesDraggable={!readOnly}
+            nodesConnectable={!readOnly}
             multiSelectionKeyCode={MULTI_SELECT_KEYS}
             // Nodes and connections take keyboard focus (D35). Their keys are handled above: arrows
             // nudge in grid steps as one undoable change, and focus brings an item into view.
@@ -1690,7 +1818,9 @@ export function Canvas({
             x={menu.x}
             y={menu.y}
             label={t('contextMenu.label')}
-            entries={menuEntries(menu.target)}
+            entries={
+              readOnly ? viewOnlyEntries(menuEntries(menu.target)) : menuEntries(menu.target)
+            }
             host={container.current.closest('.app') ?? document.body}
             onClose={closeMenu}
           />
@@ -1698,4 +1828,19 @@ export function Canvas({
       </LabelEditContext.Provider>
     </CanvasActionsContext.Provider>
   );
+}
+
+/** Context menu items that only look or navigate: the rest would edit a read-only canvas. */
+const VIEW_ONLY = new Set(['fit', 'reveal']);
+
+function viewOnlyEntries(entries: MenuEntry[]): MenuEntry[] {
+  const out: MenuEntry[] = [];
+  for (const e of entries) {
+    if (e.type === 'separator') {
+      // No separator first or twice in a row.
+      if (out.length && out[out.length - 1]!.type !== 'separator') out.push(e);
+    } else if (VIEW_ONLY.has(e.id)) out.push(e);
+  }
+  if (out[out.length - 1]?.type === 'separator') out.pop();
+  return out;
 }

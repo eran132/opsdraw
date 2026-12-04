@@ -2,12 +2,15 @@ const en = {
   app: { tagline: 'Architecture as code' },
   toolbar: {
     new: 'New',
+    newFromTemplate: 'New from template…',
     open: 'Open…',
     save: 'Save',
     saveAs: 'Save as…',
     importIac: 'Import infrastructure…',
     exportSvg: 'Export SVG',
     exportPng: 'Export PNG',
+    exportIsoSvg: 'Isometric SVG',
+    exportIsoPng: 'Isometric PNG',
     layoutRight: 'Auto layout →',
     layoutDown: 'Auto layout ↓',
     iconPacks: 'Icon packs…',
@@ -125,11 +128,31 @@ const en = {
     },
   },
   editor: {
-    errors_one: '{{count}} problem',
-    errors_other: '{{count}} problems',
     line: 'Line {{line}}',
     flowchartDetected: 'This is a flowchart. The canvas edits architecture diagrams.',
     convert: 'Convert to architecture',
+  },
+  problems: {
+    title: 'Problems',
+    count_one: '{{count}} problem',
+    count_other: '{{count}} problems',
+    counts: {
+      error_one: '{{count}} error',
+      error_other: '{{count}} errors',
+      warning_one: '{{count}} warning',
+      warning_other: '{{count}} warnings',
+      info_one: '{{count}} info',
+      info_other: '{{count}} info',
+    },
+    none: 'No problems',
+    severity: { error: 'Error', warning: 'Warning', info: 'Info' },
+    category: { diagram: 'Diagram', github: 'GitHub' },
+    fix: 'Use {{icon}}',
+    more_one: '{{count}} more problem is marked in the editor',
+    more_other: '{{count}} more problems are marked in the editor',
+    stale_one: 'Showing the last valid version · {{count}} problem',
+    stale_other: 'Showing the last valid version · {{count}} problems',
+    readOnly: 'Fix the problem in the text to edit the diagram',
   },
   file: {
     untitled: 'untitled.mmd',
@@ -169,6 +192,14 @@ const en = {
     githubIcons:
       'GitHub and GitLab draw only the built-in icons (cloud, database, disk, internet, server); other icons show as placeholders there. To share the picture as you see it, commit an exported SVG next to this file.',
     useBuiltins: 'Use built-in icons where possible',
+    asGitHub: 'As GitHub renders it',
+    asGitHubHint:
+      'Draw this preview with stock Mermaid, as GitHub and GitLab do: only the five built-in icons, no icon packs',
+    asGitHubReplaced_one:
+      "GitHub can't draw {{count}} icon in this diagram; it shows as a question mark.",
+    asGitHubReplaced_other:
+      "GitHub can't draw {{count}} icons in this diagram; they show as question marks.",
+    asGitHubAllDrawn: 'GitHub draws every icon in this diagram.',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {
@@ -241,6 +272,20 @@ const en = {
     legendOff: 'Remove the legend from exports',
     toggleTheme: 'Toggle dark mode',
     showView: 'Show {{name}}',
+    groupGoTo: 'Go to',
+  },
+  find: {
+    label: 'Find in diagram',
+    menu: 'Find…',
+    placeholder: 'Find nodes and connections',
+    count_one: '{{count}} match',
+    count_other: '{{count}} matches',
+    none: 'No matches',
+    position: '{{n}} of {{total}}',
+    previous: 'Previous match',
+    next: 'Next match',
+    close: 'Close',
+    edgeHit: '{{label}} ({{from}} → {{to}})',
   },
   panes: {
     wheelPan: 'Wheel: Pan',
@@ -306,6 +351,50 @@ const en = {
     deletedEdges: 'Deleted {{n}} connections',
     pasted: 'Pasted {{name}}',
     pastedMore: 'Pasted {{name}} and {{n}} more',
+  },
+  templates: {
+    title: 'Start from a template',
+    intro:
+      'Each template is a laid-out, colored diagram to adapt. It opens as a new, untitled document.',
+    cancel: 'Cancel',
+    items: {
+      threeTier: {
+        name: 'Three-tier web app',
+        description:
+          'CDN, WAF and a load balancer in front of two app servers, a database and a cache.',
+      },
+      kubernetes: {
+        name: 'Kubernetes platform',
+        description:
+          'A cluster with namespaces and a Gateway, managed data services, CI/CD and GitOps.',
+      },
+      eventDriven: {
+        name: 'Event-driven',
+        description: 'An API gateway and functions connected by a queue and an event stream.',
+      },
+      dataPlatform: {
+        name: 'Data platform',
+        description:
+          'Change data capture into a stream, a data lake and a warehouse, with dashboards.',
+      },
+      homelab: {
+        name: 'Homelab',
+        description:
+          'Router, firewall and VLANs, with a hypervisor host running self-hosted services.',
+      },
+      hybrid: {
+        name: 'Hybrid on-prem and cloud',
+        description: 'A data center linked to a cloud region over a site-to-site VPN.',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: 'This diagram is empty',
+    message:
+      'Start from a template, import your infrastructure code, or open a diagram you already have.',
+    template: 'Start from a template',
+    open: 'Open a .mmd file',
+    hint: 'Drag an icon from the palette or press {{shortcut}}',
   },
   status: {
     saved: 'Saved',

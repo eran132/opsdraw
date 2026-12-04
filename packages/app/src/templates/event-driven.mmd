@@ -1,0 +1,54 @@
+---
+title: Event-driven serverless application
+---
+architecture-beta
+
+  group cloud(cloud)[Cloud]
+
+  service client(lucide:smartphone)[Mobile app]
+  service apigw(lucide:door-open)[API gateway] in cloud
+  service ingest(lucide:square-function)[Ingest function] in cloud
+  service queue(lucide:list-ordered)[Orders queue] in cloud
+  service process(lucide:square-function)[Process function] in cloud
+  service db(lucide:database-zap)[NoSQL database] in cloud
+  service monitoring(lucide:activity)[Monitoring] in cloud
+  service events(lucide:radio-tower)[Event stream] in cloud
+  service notify(lucide:square-function)[Notify function] in cloud
+  service workflow(lucide:workflow)[Fulfilment workflow] in cloud
+  service storage(lucide:archive)[Object storage] in cloud
+  service email(lucide:mail)[Email / SMS]
+
+  client:R -[HTTPS]-> L:apigw
+  apigw:R --> L:ingest
+  ingest:R -[enqueue]-> L:queue
+  queue:R --> L:process
+  process:R -[write]-> L:db
+  process:B -[order events]-> T:events
+  process:T -[traces]-> B:monitoring
+  events:R --> L:notify
+  events:B --> T:workflow
+  notify:R --> L:email
+  workflow:R -[receipts]-> L:storage
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos cloud 192 12 840 636
+  %% @pos client 12 212
+  %% @pos apigw 24 200
+  %% @pos ingest 196 200
+  %% @pos queue 364 200
+  %% @pos process 536 200
+  %% @pos db 720 200
+  %% @pos monitoring 536 40
+  %% @pos events 536 360
+  %% @pos notify 720 360
+  %% @pos workflow 536 524
+  %% @pos storage 720 524
+  %% @pos email 1136 372
+  %% @style cloud stroke=gray
+  %% @style db stroke=purple
+  %% @style events stroke=teal
+  %% @style ingest stroke=orange
+  %% @style notify stroke=orange
+  %% @style process stroke=orange
+  %% @style queue stroke=teal
+  %% @style storage stroke=purple

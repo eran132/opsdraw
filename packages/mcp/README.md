@@ -181,13 +181,15 @@ when the file existed) return a compact `diff` with the non-empty lists among `a
 `validate` returns lint `issues` next to parse `errors`, each
 `{ severity, code, message, nodeId?, line? }`:
 
-| Code            | Severity | Meaning                                                                         |
-| --------------- | -------- | ------------------------------------------------------------------------------- |
-| `port-conflict` | warning  | More than one edge uses the same side of a node; Mermaid allows one per side.   |
-| `unknown-icon`  | warning  | Built-in or `lucide:` icon that doesn't exist, with suggestions.                |
-| `github-icons`  | info     | Nodes whose icons GitHub/GitLab can't draw (any `prefix:` icon); export an SVG. |
-| `empty-group`   | info     | A group with nothing inside.                                                    |
-| `isolated-node` | info     | A service with no edges, in a diagram that has at least three edges.            |
+| Code             | Severity | Meaning                                                                                     |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `port-conflict`  | warning  | More than one edge uses the same side of a node; Mermaid allows one per side.               |
+| `multi-hop-edge` | warning  | Edge spanning 2+ steps of the grid GitHub's Mermaid builds from edge sides; add a junction. |
+| `unknown-icon`   | warning  | Built-in or `lucide:` icon that doesn't exist, with suggestions.                            |
+| `unknown-z`      | warning  | A `%% @z` (isometric tier) line for a node that doesn't exist.                              |
+| `github-icons`   | info     | Nodes whose icons GitHub/GitLab can't draw (any `prefix:` icon); export an SVG.             |
+| `empty-group`    | info     | A group with nothing inside.                                                                |
+| `isolated-node`  | info     | A service with no edges, in a diagram that has at least three edges.                        |
 
 ## Development
 

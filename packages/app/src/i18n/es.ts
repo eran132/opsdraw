@@ -4,12 +4,15 @@ const es: Messages = {
   app: { tagline: 'Arquitectura como código' },
   toolbar: {
     new: 'Nuevo',
+    newFromTemplate: 'Nuevo desde plantilla…',
     open: 'Abrir…',
     save: 'Guardar',
     saveAs: 'Guardar como…',
     importIac: 'Importar infraestructura…',
     exportSvg: 'Exportar SVG',
     exportPng: 'Exportar PNG',
+    exportIsoSvg: 'SVG isométrico',
+    exportIsoPng: 'PNG isométrico',
     layoutRight: 'Diseño automático →',
     layoutDown: 'Diseño automático ↓',
     iconPacks: 'Paquetes de iconos…',
@@ -126,11 +129,31 @@ const es: Messages = {
     },
   },
   editor: {
-    errors_one: '{{count}} problema',
-    errors_other: '{{count}} problemas',
     line: 'Línea {{line}}',
     flowchartDetected: 'Esto es un diagrama de flujo. El lienzo edita diagramas de arquitectura.',
     convert: 'Convertir a arquitectura',
+  },
+  problems: {
+    title: 'Problemas',
+    count_one: '{{count}} problema',
+    count_other: '{{count}} problemas',
+    counts: {
+      error_one: '{{count}} error',
+      error_other: '{{count}} errores',
+      warning_one: '{{count}} advertencia',
+      warning_other: '{{count}} advertencias',
+      info_one: '{{count}} aviso',
+      info_other: '{{count}} avisos',
+    },
+    none: 'Sin problemas',
+    severity: { error: 'Error', warning: 'Advertencia', info: 'Información' },
+    category: { diagram: 'Diagrama', github: 'GitHub' },
+    fix: 'Usar {{icon}}',
+    more_one: '{{count}} problema más está marcado en el editor',
+    more_other: '{{count}} problemas más están marcados en el editor',
+    stale_one: 'Se muestra la última versión válida · {{count}} problema',
+    stale_other: 'Se muestra la última versión válida · {{count}} problemas',
+    readOnly: 'Corrige el problema en el texto para editar el diagrama',
   },
   file: {
     untitled: 'untitled.mmd',
@@ -170,6 +193,14 @@ const es: Messages = {
     githubIcons:
       'GitHub y GitLab solo dibujan los iconos integrados (cloud, database, disk, internet, server); allí los demás iconos aparecen como marcadores de posición. Para compartir el dibujo tal como lo ves, sube un SVG exportado junto a este archivo.',
     useBuiltins: 'Usar iconos integrados cuando sea posible',
+    asGitHub: 'Como lo muestra GitHub',
+    asGitHubHint:
+      'Dibuja esta vista previa con Mermaid estándar, como GitHub y GitLab: solo los cinco iconos integrados, sin paquetes de iconos',
+    asGitHubReplaced_one:
+      'GitHub no puede dibujar {{count}} icono de este diagrama; aparece como un signo de interrogación.',
+    asGitHubReplaced_other:
+      'GitHub no puede dibujar {{count}} iconos de este diagrama; aparecen como signos de interrogación.',
+    asGitHubAllDrawn: 'GitHub dibuja todos los iconos de este diagrama.',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {
@@ -242,6 +273,20 @@ const es: Messages = {
     legendOff: 'Quitar la leyenda de las exportaciones',
     toggleTheme: 'Alternar modo oscuro',
     showView: 'Mostrar {{name}}',
+    groupGoTo: 'Ir a',
+  },
+  find: {
+    label: 'Buscar en el diagrama',
+    menu: 'Buscar…',
+    placeholder: 'Buscar nodos y conexiones',
+    count_one: '{{count}} coincidencia',
+    count_other: '{{count}} coincidencias',
+    none: 'Sin coincidencias',
+    position: '{{n}} de {{total}}',
+    previous: 'Coincidencia anterior',
+    next: 'Coincidencia siguiente',
+    close: 'Cerrar',
+    edgeHit: '{{label}} ({{from}} → {{to}})',
   },
   panes: {
     wheelPan: 'Rueda: desplazar',
@@ -315,6 +360,51 @@ const es: Messages = {
     deletedEdges: 'Se eliminaron {{n}} conexiones',
     pasted: 'Se pegó {{name}}',
     pastedMore: 'Se pegó {{name}} y {{n}} más',
+  },
+  templates: {
+    title: 'Empezar con una plantilla',
+    intro:
+      'Cada plantilla es un diagrama ya distribuido y coloreado para adaptar. Se abre como un documento nuevo sin título.',
+    cancel: 'Cancelar',
+    items: {
+      threeTier: {
+        name: 'Aplicación web de tres capas',
+        description:
+          'CDN, WAF y un balanceador de carga delante de dos servidores de aplicaciones, una base de datos y una caché.',
+      },
+      kubernetes: {
+        name: 'Plataforma Kubernetes',
+        description:
+          'Un clúster con espacios de nombres y un Gateway, servicios de datos gestionados, CI/CD y GitOps.',
+      },
+      eventDriven: {
+        name: 'Orientada a eventos',
+        description: 'Un API gateway y funciones conectadas por una cola y un flujo de eventos.',
+      },
+      dataPlatform: {
+        name: 'Plataforma de datos',
+        description:
+          'Captura de cambios hacia un flujo, un data lake y un almacén de datos, con paneles.',
+      },
+      homelab: {
+        name: 'Homelab',
+        description:
+          'Router, cortafuegos y VLAN, con un host de virtualización que ejecuta servicios autoalojados.',
+      },
+      hybrid: {
+        name: 'Híbrido: local y nube',
+        description:
+          'Un centro de datos conectado a una región de nube mediante una VPN de sitio a sitio.',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: 'Este diagrama está vacío',
+    message:
+      'Empieza con una plantilla, importa tu código de infraestructura o abre un diagrama que ya tengas.',
+    template: 'Empezar con una plantilla',
+    open: 'Abrir un archivo .mmd',
+    hint: 'Arrastra un icono desde la paleta o pulsa {{shortcut}}',
   },
   status: {
     saved: 'Guardado',

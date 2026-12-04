@@ -15,6 +15,11 @@ your machine.
   comments, which Mermaid ignores, so the file stays valid Mermaid everywhere. Auto-layout gives
   each edge its own node side, as Mermaid requires, adding a junction where a node has more than
   four connections; re-imports place only new nodes, next to what they connect to.
+- **See what GitHub will show.** The Mermaid preview tab runs the real Mermaid renderer; its
+  **As GitHub renders it** toggle drops icon packs, so icons GitHub and GitLab can't draw show as
+  the same question marks there. `opsdraw validate` warns about what stock Mermaid lays out badly:
+  two edges on one node side, and edges whose ends it would place more than one grid step apart
+  (it ignores `@pos`).
 - **Colors and legends.** Pick a color for a group or service in the inspector; it is stored as a
   `%% @style <id> fill=blue stroke=blue` comment (hex `#rgb`/`#rrggbb` or one of blue, green,
   orange, red, purple, gray, teal, yellow, which follow light/dark mode). Exports can add a legend
@@ -29,7 +34,14 @@ your machine.
 - **Exports that match the canvas.** SVG and PNG exports are drawn from your layout (not
   re-laid-out by Mermaid), use plain text that works in Inkscape, Confluence and other viewers,
   follow light/dark mode, and embed the diagram source, so an exported image can be reopened and
-  edited.
+  edited. **Export → Isometric SVG/PNG** (or `opsdraw export --iso`) draws the same layout in
+  2.5D, with groups as plates and services as blocks; `%% @z <id> <n>` lifts a node or group by
+  whole tiers.
+- **Problems where they are.** The app runs the same checks as `opsdraw validate`: parse errors,
+  unknown icons, two edges on one node side, and what GitHub's Mermaid can't draw. They are listed
+  under the editor (click a row to go to its line, or apply a fix such as "Use lucide:server"),
+  marked in the editor's gutter, and badged on the nodes. While the text doesn't parse, the canvas
+  keeps the last valid version, dimmed. Warnings never block saving or exporting.
 - **MCP server.** `opsdraw-mcp` lets Claude and other MCP clients create and edit diagrams and
   import infrastructure code. The app picks up those edits live in the file you have open.
 - **Icons without legal trouble.** A vendor-neutral icon set (Lucide) is built in. Official AWS,
@@ -110,6 +122,13 @@ with them.
 The hosted build at <https://eran132.github.io/opsdraw/> is the same app; the steps below run it
 locally. Sample diagrams to open with **File › Open** are in [examples/](examples/).
 
+To start a new diagram, use **File › New from template…** (also in the command palette, and on the
+card an empty canvas shows). Six laid-out starters ship with the app: a three-tier web app, a
+Kubernetes platform, an event-driven serverless app, a data platform, a homelab, and a hybrid
+on-premises and cloud setup. They are plain `.mmd` files in
+[packages/app/src/templates/](packages/app/src/templates/), so you can also copy one straight into a
+repository.
+
 ![The OpsDraw editor: the Mermaid text of a three-tier AWS architecture on the left, the diagram on a canvas on the right](docs/media/screenshot.png)
 
 Requires Node.js 20.19 or newer.
@@ -154,7 +173,8 @@ On macOS, use Cmd instead of Ctrl. Canvas shortcuts apply while the canvas has f
 | Right-click / Shift+F10 / Menu | Context menu of a node, selection, connection or the empty canvas                            |
 | Connect to…                    | In the context menu, the properties panel or Ctrl+K: connect the selected node to another    |
 | Shift+1 / Shift+2 / Shift+0    | Fit the diagram / fit the selection / zoom to 100%                                           |
-| Ctrl+K                         | Command palette                                                                              |
+| Ctrl+F                         | Find a node, group or connection by id or label (in the code editor: its own search)         |
+| Ctrl+K                         | Command palette; type a node or group label to go to it                                      |
 | Ctrl+B                         | Show / hide the palette                                                                      |
 | Ctrl+\                         | Show / hide the code editor                                                                  |
 | Ctrl+.                         | Show / hide the properties panel                                                             |
@@ -162,6 +182,8 @@ On macOS, use Cmd instead of Ctrl. Canvas shortcuts apply while the canvas has f
 | Arrow keys, Home, End, Enter   | On a focused panel divider: resize, smallest / largest size, collapse or restore             |
 
 Drag the dividers between the panels to resize them, or double-click one to collapse its panel; **View** in the app bar shows or hides each panel, puts the code editor beside or above the canvas, and resets the layout. Windows from 1100 to 1499 px wide start with the code editor above the canvas; once you change the layout it is remembered. In windows narrower than 1100 px the properties panel opens while something is selected.
+
+Selection is linked between the code and the canvas: selecting a node marks its `service` or `group` line in the code editor with a bar and dims its `%% @pos`, `@style` and `@route` lines, and putting the cursor on a line selects that node or connection on the canvas, panning only when it is out of view. **Reveal in code** in the context menu jumps to the line.
 
 Click a palette tile with nothing selected to add it in the middle of the view, or drag it to a spot; with a node selected, a click changes its icon. Delete, paste, auto layout and import show a message with **Undo** in the status bar. **Help** links to these shortcuts, the documentation and the issue tracker.
 
@@ -173,6 +195,14 @@ No install needed; npm runs it on demand:
 
 ```bash
 npx opsdraw import infra --recursive -o docs/architecture.mmd
+```
+
+Export an SVG from the stored layout, flat or isometric (`--angle 0|90|180|270` picks the corner
+it is seen from):
+
+```bash
+npx opsdraw export docs/architecture.mmd -o docs/architecture.svg
+npx opsdraw export docs/architecture.mmd -o docs/architecture-iso.svg --iso --angle 90
 ```
 
 Or install it globally with `npm install -g opsdraw`. See [packages/cli/README.md](packages/cli/README.md).

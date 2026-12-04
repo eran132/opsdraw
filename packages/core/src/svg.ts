@@ -2,14 +2,24 @@ import type { ArchNode, Diagram, NodeStyle, Point, Rect, Side } from './model';
 import { GROUP_PADDING, JUNCTION_SIZE, SERVICE_SIZE } from './layout';
 import { serializeArchitecture } from './mermaid';
 import { catalogEntry, parseIconRef } from './icons';
+import { formatStyle, sanitizeStyle } from './style';
 import {
-  cssColor,
-  formatStyle,
-  paletteVars,
-  resolveColor,
-  sanitizeStyle,
-  type StyleKey,
-} from './style';
+  ARROW_DEFS,
+  escapeXml,
+  legendSize,
+  legendSvg,
+  LEGEND,
+  makeIcon,
+  makePaint,
+  round,
+  styleAttr,
+  svgHeader,
+  textEl,
+  themeCss,
+  wrap,
+} from './svg-shared';
+
+export { isRtlText } from './svg-shared';
 
 /**
  * Renders a diagram to a standalone SVG from OpsDraw's own geometry (the `@pos` layout), so the
@@ -46,88 +56,6 @@ export const SOURCE_METADATA_ID = 'opsdraw-source';
 const GROUP_DEFAULT = { w: 320, h: 220 };
 /** Radius of the hop drawn where edges cross. */
 export const JUMP_RADIUS = 5;
-
-const COLORS = {
-  light: {
-    bg: '#ffffff',
-    text: '#1c2330',
-    muted: '#667085',
-    node: '#ffffff',
-    border: '#c9ced6',
-    groupBg: 'rgba(37,99,235,0.05)',
-    groupBorder: '#93a8d6',
-    edge: '#5b6472',
-    labelBg: '#ffffff',
-  },
-  dark: {
-    bg: '#12151b',
-    text: '#e4e7ec',
-    muted: '#98a2b3',
-    node: '#222833',
-    border: '#3a4250',
-    groupBg: 'rgba(91,141,239,0.08)',
-    groupBorder: '#4b5f8a',
-    edge: '#98a2b3',
-    labelBg: '#12151b',
-  },
-};
-
-const escapeXml = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-const RTL_RE = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
-const LETTER_RE = /\p{L}/u;
-
-/**
- * Whether text reads right to left, by its first strong (letter) character, like `dir="auto"`.
- * "API שרת" stays left to right; "שרת API" is right to left.
- */
-export function isRtlText(text: string): boolean {
-  for (const ch of text) {
-    if (RTL_RE.test(ch)) return true;
-    if (LETTER_RE.test(ch)) return false;
-  }
-  return false;
-}
-
-/** Splits a label into at most `maxLines` lines of about `width` characters. */
-function wrap(text: string, width: number, maxLines: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = '';
-  for (const w of words) {
-    if (!line) line = w;
-    else if ((line + ' ' + w).length <= width) line += ' ' + w;
-    else {
-      lines.push(line);
-      line = w;
-    }
-  }
-  if (line) lines.push(line);
-  if (lines.length > maxLines) {
-    const kept = lines.slice(0, maxLines);
-    kept[maxLines - 1] = kept[maxLines - 1]!.slice(0, width - 1) + '…';
-    return kept;
-  }
-  return lines.map((l) => (l.length > width + 4 ? l.slice(0, width + 3) + '…' : l));
-}
-
-function textEl(
-  text: string,
-  x: number,
-  y: number,
-  cls: string,
-  anchor = 'middle',
-  style = '',
-): string {
-  // Right-to-left labels get an explicit direction so they render correctly outside browsers.
-  // SVG 1.1 renderers know `embed` (not `isolate`); the label is the whole text run, so the
-  // embedding isolates it the same way. A start-anchored label keeps its left edge at `x`.
-  const rtl = isRtlText(text);
-  const dir = rtl ? ' direction="rtl" unicode-bidi="embed"' : '';
-  const a = rtl && anchor === 'start' ? 'end' : anchor;
-  return `<text x="${x}" y="${y}" class="${cls}" text-anchor="${a}"${dir}${style}>${escapeXml(text)}</text>`;
-}
 
 /**
  * Absolute rectangles for every node. Nodes without a stored position are placed on a grid
@@ -350,7 +278,13 @@ export function jumpPath(
  * The drawn points of an edge: its stored route when it has one, otherwise an orthogonal elbow
  * leaving and entering perpendicular to the chosen sides.
  */
-function edgePoints(a: Rect, as: Side, b: Rect, bs: Side, route?: readonly Point[]): Point[] {
+export function edgePoints(
+  a: Rect,
+  as: Side,
+  b: Rect,
+  bs: Side,
+  route?: readonly Point[],
+): Point[] {
   const p = anchor(a, as);
   const q = anchor(b, bs);
   if (route?.length) return routePoints(p, as, route, q, bs);
@@ -372,8 +306,6 @@ function edgePoints(a: Rect, as: Side, b: Rect, bs: Side, route?: readonly Point
   pts.push(q2, { x: q.x, y: q.y });
   return pts;
 }
-
-const round = (v: number) => Math.round(v * 10) / 10;
 
 export interface LegendEntry {
   kind: 'icon' | 'color';
@@ -436,29 +368,6 @@ export function legendEntries(diagram: Diagram): LegendEntry[] {
   return out;
 }
 
-function themeCss(theme: Theme): string {
-  const vars = (c: (typeof COLORS)['light']) =>
-    `--bg:${c.bg};--text:${c.text};--muted:${c.muted};--node:${c.node};--border:${c.border};` +
-    `--group-bg:${c.groupBg};--group-border:${c.groupBorder};--edge:${c.edge};--label-bg:${c.labelBg};`;
-  const base =
-    `.bg{fill:var(--bg)}.node{fill:var(--node);stroke:var(--border)}` +
-    `.group{fill:var(--group-bg);stroke:var(--group-border);stroke-dasharray:6 4}` +
-    `.junction{fill:var(--muted)}.edge{fill:none;stroke:var(--edge);stroke-width:1.5}` +
-    `.arrow{fill:var(--edge)}.icon{color:var(--text)}` +
-    `.label,.group-label,.edge-label,.legend-label,.legend-title{fill:var(--text);font-family:system-ui,-apple-system,'Segoe UI','Noto Sans','Noto Sans Hebrew','Noto Sans Arabic',sans-serif}` +
-    `.label,.legend-label{font-size:11px}.group-label,.legend-title{font-size:12px;font-weight:600}.edge-label{font-size:10px}` +
-    `.edge-label-bg{fill:var(--label-bg)}.legend{fill:var(--bg);stroke:var(--border)}`;
-  if (theme === 'auto') {
-    return (
-      `svg{${vars(COLORS.light)}${paletteVars('light')}}` +
-      `@media (prefers-color-scheme: dark){svg{${vars(COLORS.dark)}${paletteVars('dark')}}}${base}`
-    );
-  }
-  return `svg{${vars(COLORS[theme])}}${base}`;
-}
-
-const LEGEND = { pad: 10, row: 22, title: 22, gap: 20 };
-
 export function renderDiagramSvg(diagram: Diagram, options: SvgOptions = {}): string {
   const {
     resolveIcon,
@@ -472,17 +381,7 @@ export function renderDiagramSvg(diagram: Diagram, options: SvgOptions = {}): st
   const rects = absoluteRects(diagram);
   const byId = new Map(diagram.nodes.map((n) => [n.id, n]));
 
-  /** A theme-following color for a style value, validated again (the diagram may be hand-made). */
-  const paint = (value: string | undefined, role: StyleKey) =>
-    theme === 'auto' ? cssColor(value, role) : resolveColor(value, role, theme);
-  /** ` style="..."` from CSS properties whose values passed `paint` (hex, var(), our rgba). */
-  const styleAttr = (props: [string, string | undefined][]) => {
-    const css = props
-      .filter(([, v]) => v)
-      .map(([k, v]) => `${k}:${v}`)
-      .join(';');
-    return css ? ` style="${escapeXml(css)}"` : '';
-  };
+  const paint = makePaint(theme);
 
   let minX = Infinity;
   let minY = Infinity;
@@ -511,18 +410,7 @@ export function renderDiagramSvg(diagram: Diagram, options: SvgOptions = {}): st
   // The legend goes below the diagram, aligned with its left edge.
   const entries = legend ? legendEntries(diagram) : [];
   const legendBox = entries.length
-    ? {
-        x: minX,
-        y: maxY + LEGEND.gap,
-        w: Math.round(
-          Math.max(
-            legendTitle.length * 7.5,
-            ...entries.map((e) => Math.min(e.label.length, 48) * 6.4 + 26),
-          ) +
-            LEGEND.pad * 2,
-        ),
-        h: LEGEND.pad * 2 + LEGEND.title + entries.length * LEGEND.row - 4,
-      }
+    ? { x: minX, y: maxY + LEGEND.gap, ...legendSize(entries, legendTitle) }
     : null;
   if (legendBox) {
     maxX = Math.max(maxX, legendBox.x + legendBox.w);
@@ -534,37 +422,23 @@ export function renderDiagramSvg(diagram: Diagram, options: SvgOptions = {}): st
   const ox = padding - minX;
   const oy = padding - minY;
 
-  const icon = (ref: string | undefined, x: number, y: number, size: number) => {
-    const data = ref ? resolveIcon?.(ref) : null;
-    if (!data) {
-      return `<rect x="${round(x)}" y="${round(y)}" width="${size}" height="${size}" rx="4" fill="none" stroke="currentColor" stroke-dasharray="3 2" class="icon"/>`;
-    }
-    const s = size / Math.max(data.width, data.height);
-    return `<g class="icon" transform="translate(${round(x)} ${round(y)}) scale(${round(s * 1000) / 1000})">${data.body}</g>`;
-  };
+  const icon = makeIcon(resolveIcon);
 
   const depth = (n: ArchNode) => {
     let d = 0;
     for (let p = n.parent; p && d < 64; p = byId.get(p)?.parent) d++;
     return d;
   };
-  const out: string[] = [];
-  const title = diagram.title ?? 'Architecture diagram';
-  const desc = `${diagram.nodes.filter((n) => n.kind === 'service').length} services, ${diagram.nodes.filter((n) => n.kind === 'group').length} groups, ${diagram.edges.length} connections`;
-
-  out.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="opsdraw-title opsdraw-desc">`,
-    `<title id="opsdraw-title">${escapeXml(title)}</title>`,
-    `<desc id="opsdraw-desc">${escapeXml(desc)}</desc>`,
+  const out = svgHeader(
+    diagram,
+    width,
+    height,
+    embedSource ? serializeArchitecture(diagram) : null,
+    SOURCE_METADATA_ID,
   );
-  if (embedSource) {
-    out.push(
-      `<metadata id="${SOURCE_METADATA_ID}" data-format="mermaid">${escapeXml(serializeArchitecture(diagram))}</metadata>`,
-    );
-  }
   out.push(
     `<style>${themeCss(theme)}</style>`,
-    `<defs><marker id="opsdraw-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>`,
+    ARROW_DEFS,
     `<rect class="bg" width="100%" height="100%"/>`,
     `<g transform="translate(${round(ox)} ${round(oy)})">`,
   );
@@ -652,48 +526,7 @@ export function renderDiagramSvg(diagram: Diagram, options: SvgOptions = {}): st
     out.push('</g>');
   }
 
-  if (legendBox) {
-    const { x, y, w, h } = legendBox;
-    out.push(
-      `<g class="legend-box"><rect class="legend" x="${round(x)}" y="${round(y)}" width="${w}" height="${h}" rx="8"/>`,
-      textEl(
-        legendTitle,
-        round(x + LEGEND.pad),
-        round(y + LEGEND.pad + 12),
-        'legend-title',
-        'start',
-      ),
-    );
-    entries.forEach((entry, i) => {
-      const top = y + LEGEND.pad + LEGEND.title + i * LEGEND.row;
-      const label = entry.label.length > 48 ? `${entry.label.slice(0, 47)}…` : entry.label;
-      if (entry.kind === 'icon') out.push(icon(entry.icon, x + LEGEND.pad, top, 16));
-      else {
-        const s = entry.style;
-        out.push(
-          `<rect class="node" x="${round(x + LEGEND.pad)}" y="${round(top + 2)}" width="16" height="12" rx="3"${styleAttr(
-            [['stroke', paint(s?.stroke ?? s?.fill ?? s?.color, 'stroke')]],
-          )}/>`,
-        );
-        const fill = paint(s?.fill, 'fill');
-        if (fill)
-          out.push(
-            `<rect x="${round(x + LEGEND.pad)}" y="${round(top + 2)}" width="16" height="12" rx="3"${styleAttr([['fill', fill]])}/>`,
-          );
-      }
-      out.push(
-        textEl(
-          label,
-          round(x + LEGEND.pad + 24),
-          round(top + 12),
-          'legend-label',
-          'start',
-          entry.kind === 'color' ? styleAttr([['fill', paint(entry.style?.color, 'color')]]) : '',
-        ),
-      );
-    });
-    out.push('</g>');
-  }
+  if (legendBox) out.push(...legendSvg(entries, legendTitle, legendBox, icon, paint));
 
   out.push('</g></svg>');
   return out.join('\n');

@@ -18,6 +18,9 @@ import { HELP_LINKS } from './Dialogs';
 
 export const THEME_ICONS = { light: 'sun', dark: 'moon', system: 'monitor' } as const;
 
+/** What an export writes: the 2D view or the isometric one, as SVG or PNG. */
+export type ExportKind = 'svg' | 'png' | 'iso-svg' | 'iso-png';
+
 interface Props {
   wheelZoom: boolean;
   onWheelZoom(zoom: boolean): void;
@@ -26,15 +29,17 @@ interface Props {
   legend: boolean;
   onLegend(on: boolean): void;
   onNew(): void;
+  onNewFromTemplate(): void;
   onOpen(): void;
   onSave(as: boolean): void;
   /** "Save", or "Download .mmd" when saving can only download a copy. */
   saveLabel: string;
   onImportIac(): void;
-  onExport(kind: 'svg' | 'png'): void;
+  onExport(kind: ExportKind): void;
   onLayout(direction: LayoutDirection): void;
   onIconPacks(): void;
   onCommands(): void;
+  onFind(): void;
   onAbout(): void;
 }
 
@@ -58,6 +63,12 @@ export function AppBar(p: Props) {
           label={t('toolbar.file')}
           entries={[
             { id: 'new', label: t('toolbar.new'), icon: 'file-plus', onSelect: p.onNew },
+            {
+              id: 'new-template',
+              label: t('toolbar.newFromTemplate'),
+              icon: 'layout-template',
+              onSelect: p.onNewFromTemplate,
+            },
             {
               id: 'open',
               label: t('toolbar.open'),
@@ -103,6 +114,18 @@ export function AppBar(p: Props) {
               icon: 'file-image',
               onSelect: () => p.onExport('png'),
             },
+            {
+              id: 'iso-svg',
+              label: t('toolbar.exportIsoSvg'),
+              icon: 'file-code',
+              onSelect: () => p.onExport('iso-svg'),
+            },
+            {
+              id: 'iso-png',
+              label: t('toolbar.exportIsoPng'),
+              icon: 'file-image',
+              onSelect: () => p.onExport('iso-png'),
+            },
             { type: 'separator', id: 'sep' },
             {
               type: 'checkbox',
@@ -117,6 +140,14 @@ export function AppBar(p: Props) {
         <MenuButton
           label={t('panes.menu')}
           entries={[
+            {
+              id: 'find',
+              label: t('find.menu'),
+              icon: 'search',
+              shortcut: shortcut('Ctrl+F'),
+              onSelect: p.onFind,
+            },
+            { type: 'separator', id: 'sep-find' },
             ...PANE_IDS.map((id) => ({
               type: 'checkbox' as const,
               id,
@@ -241,13 +272,16 @@ export function AppBar(p: Props) {
           type="button"
           // The tooltip shows only while the label is hidden (see .compact-tip).
           className="command-trigger compact-tip"
-          aria-label={t('commands.open')}
+          // The name holds every word on the button, the shortcut included, so speech input
+          // users can say what they see (WCAG 2.5.3, axe label-content-name-mismatch, D39). The
+          // space before <kbd> keeps the visible words apart for that check.
+          aria-label={`${t('commands.open')} ${shortcut('Ctrl+K')}`}
           aria-keyshortcuts={IS_MAC ? 'Meta+K' : 'Control+K'}
           data-tooltip={`${t('commands.open')} (${shortcut('Ctrl+K')})`}
           onClick={p.onCommands}
         >
           <UiIcon name="search" />
-          <span className="command-trigger-label">{t('commands.open')}</span>
+          <span className="command-trigger-label">{t('commands.open')}</span>{' '}
           <kbd dir="ltr">{shortcut('Ctrl+K')}</kbd>
         </button>
         <button

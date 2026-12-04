@@ -242,6 +242,52 @@ test.describe('mermaid compatibility', () => {
     await page.getByRole('tab', { name: 'Mermaid preview' }).click();
     await expect(page.getByTestId('preview-svg').locator('> svg')).toContainText('Jobs queue');
   });
+
+  test('"As GitHub renders it" drops icon packs, and the setting survives a reload', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await setEditorText(
+      page,
+      `architecture-beta
+  service queue(lucide:list-ordered)[Jobs queue]
+  service db(database)[Orders DB]
+  queue:R --> L:db
+`,
+    );
+    await page.getByRole('tab', { name: 'Mermaid preview' }).click();
+    const svg = page.getByTestId('preview-svg').locator('> svg');
+    // Mermaid draws icons it can't find as a "?" tile, which is what GitHub shows for pack icons.
+    const placeholders = svg.locator('tspan').filter({ hasText: /^\?$/ });
+    const toggle = page.getByRole('button', { name: 'As GitHub renders it' });
+
+    await expect(svg).toContainText('Jobs queue');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(placeholders).toHaveCount(0);
+    await expect(page.getByTestId('github-preview-note')).toHaveCount(0);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(placeholders).toHaveCount(1);
+    await expect(svg).toContainText('Orders DB');
+    await expect(page.getByTestId('github-preview-note')).toHaveText(
+      "GitHub can't draw 1 icon in this diagram; it shows as a question mark.",
+    );
+
+    // The setting is kept. After a reload the sample is back: six of its icons come from Lucide.
+    await page.reload();
+    await page.getByRole('tab', { name: 'Mermaid preview' }).click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(svg).toContainText('Load balancer');
+    await expect(placeholders).toHaveCount(6);
+    await expect(page.getByTestId('github-preview-note')).toContainText("can't draw 6 icons");
+
+    // Keyboard: Space turns it off again.
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(placeholders).toHaveCount(0);
+  });
 });
 
 test.describe('export', () => {
@@ -307,6 +353,55 @@ test.describe('export', () => {
       await expect(page.locator('.react-flow__node')).toHaveCount(9);
       await expect(page.locator('.file-name')).toContainText('diagram.mmd');
       // The editor updates one render after the canvas, so poll.
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n'),
+          ),
+        )
+        .toBe(original);
+    }
+  });
+
+  test('isometric SVG and PNG exports embed the source and reopen as the same diagram', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    const original = await page.evaluate(() =>
+      [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n'),
+    );
+
+    const svg = await readDownload(page, 'Isometric SVG');
+    expect(svg.name).toBe('untitled-iso.svg');
+    const svgText = svg.bytes.toString('utf8');
+    expect(svgText).toMatch(/^<svg/);
+    expect(svgText).toContain('<metadata id="opsdraw-source"');
+    expect(svgText).toContain('%% @pos api');
+    expect(svgText).toContain('class="block"');
+    expect(svgText).toContain('>Load balancer</text>');
+    const parseError = await page.evaluate(
+      (t) =>
+        new DOMParser().parseFromString(t, 'image/svg+xml').querySelector('parsererror')
+          ?.textContent ?? null,
+      svgText,
+    );
+    expect(parseError).toBeNull();
+
+    const png = await readDownload(page, 'Isometric PNG');
+    expect(png.name).toBe('untitled-iso.png');
+    expect(png.bytes.includes(Buffer.from('opsdraw-source'))).toBe(true);
+
+    for (const f of [
+      { name: 'iso.svg', mimeType: 'image/svg+xml', buffer: svg.bytes },
+      { name: 'iso.png', mimeType: 'image/png', buffer: png.bytes },
+    ]) {
+      await setEditorText(page, 'architecture-beta\n');
+      page.once('dialog', (d) => void d.accept());
+      const chooser = page.waitForEvent('filechooser');
+      await menuAction(page, 'File', 'Open…');
+      await (await chooser).setFiles(f);
+      await expect(page.locator('.react-flow__node')).toHaveCount(9);
       await expect
         .poll(() =>
           page.evaluate(() =>
@@ -616,6 +711,164 @@ test.describe('GitHub compatibility', () => {
     await setEditorText(page, SIMPLE);
     await expect(page.getByTestId('preview-svg').locator('> svg')).toContainText('Orders DB');
     await expect(hint).toHaveCount(0);
+  });
+});
+
+test.describe('problems', () => {
+  const WARNED = `architecture-beta
+  service web(server)[Web]
+  service api(lucide:servr)[API]
+  service db(database)[Orders DB]
+  service cache(database)[Cache]
+  web:R --> L:api
+  api:R --> L:db
+  api:R --> L:cache
+`;
+
+  /** The text of the line the editor's cursor is on. */
+  const cursorLine = (page: Page) => page.locator('.cm-activeLine').innerText();
+
+  test('a lint warning shows in Problems, in the gutter and on the node', async ({ page }) => {
+    await page.goto('/');
+    await setEditorText(page, WARNED);
+    const problems = page.locator('.problems');
+    const unknown = problems.getByRole('button', { name: /Line 3 · "api" uses unknown icon/ });
+    await expect(unknown).toBeVisible();
+    await expect(unknown).toContainText('Warning:');
+    // Port conflicts are a GitHub (Mermaid compatibility) problem.
+    await expect(problems.getByRole('group', { name: 'GitHub' })).toContainText(
+      '2 edges use the right (R) side of "api"',
+    );
+    await expect(problems.locator('.count-badge')).toContainText('3');
+    await expect(page.locator('.cm-gutter-lint .cm-lint-marker-warning')).toHaveCount(1);
+    const badge = canvasNode(page, 'API').locator('.node-problem');
+    await expect(badge).toHaveAttribute('data-tooltip', /unknown icon "lucide:servr"/);
+    await expect(canvasNode(page, 'Web').locator('.node-problem')).toHaveCount(0);
+    // The badge leaves the node's size alone and a click on it still selects the node.
+    await badge.click();
+    await expect(canvasNode(page, 'API')).toHaveClass(/selected/);
+  });
+
+  test('clicking a problem selects its line, and the arrow keys move between rows', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await setEditorText(page, WARNED);
+    const row = page.locator('.problem-go').first();
+    await expect(row).toContainText('Line 3');
+    await row.click();
+    await expect(page.locator('.cm-content')).toBeFocused();
+    expect(await cursorLine(page)).toContain('service api(lucide:servr)[API]');
+    await page.locator('.problem-go').first().focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.problem-go').nth(1)).toBeFocused();
+  });
+
+  test('a quick fix changes the text and can be undone', async ({ page }) => {
+    await page.goto('/');
+    await setEditorText(page, WARNED);
+    await page.getByRole('button', { name: 'Use lucide:server' }).click();
+    await expect.poll(() => editorDoc(page)).toContain('service api(lucide:server)[API]');
+    await expect(page.locator('.problems')).not.toContainText('unknown icon');
+    await expect(canvasNode(page, 'API').locator('.node-problem')).toHaveAttribute(
+      'data-tooltip',
+      /right \(R\) side/,
+    );
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+Z');
+    await expect.poll(() => editorDoc(page)).toContain('service api(lucide:servr)[API]');
+    await expect(page.locator('.problems')).toContainText('unknown icon');
+  });
+
+  test('a parse error dims the canvas, which shows the last valid version', async ({ page }) => {
+    await page.goto('/');
+    await setEditorText(page, SIMPLE);
+    await expect(page.locator('.react-flow__node')).toHaveCount(3);
+    const stage = page.locator('.stage-body');
+    await expect(stage).not.toHaveAttribute('data-stale');
+    await page.keyboard.insertText('  oops this is wrong\n  service extra(server)[Extra]\n');
+    const badge = page.getByRole('button', { name: 'Showing the last valid version · 1 problem' });
+    await expect(badge).toBeVisible();
+    await expect(stage).toHaveAttribute('data-stale', 'true');
+    await expect(page.locator('.canvas')).toHaveCSS('opacity', '0.6');
+    await expect(page.locator('.problems')).toContainText('Error:');
+    await expect(page.locator('.cm-gutter-lint .cm-lint-marker-error')).toHaveCount(1);
+    await expect(page.locator('.react-flow__node')).toHaveCount(3);
+
+    await badge.click();
+    await expect(page.locator('.cm-content')).toBeFocused();
+    expect(await cursorLine(page)).toContain('oops this is wrong');
+    // Deleting the selected line fixes the text: the canvas catches up and is no longer dimmed.
+    await page.keyboard.press('Delete');
+    await expect(badge).toHaveCount(0);
+    await expect(stage).not.toHaveAttribute('data-stale');
+    await expect(page.locator('.canvas')).toHaveCSS('opacity', '1');
+    await expect(page.locator('.react-flow__node')).toHaveCount(4);
+  });
+
+  test('the dimmed canvas is read-only: drag, delete and the inspector leave the text alone', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await setEditorText(page, SIMPLE);
+    await expect(page.locator('.react-flow__node')).toHaveCount(3);
+    await page.keyboard.insertText('  oops this is wrong\n');
+    await expect(page.locator('.stage-body')).toHaveAttribute('data-stale', 'true');
+    const broken = await editorDoc(page);
+    expect(broken).toContain('oops this is wrong');
+
+    // Selection still works.
+    await selectNode(page, 'Orders DB');
+    await expect(page.locator('.inspector-lock')).toHaveText(
+      'Fix the problem in the text to edit the diagram',
+    );
+    await expect(page.locator('.inspector-fieldset')).toHaveAttribute('disabled', '');
+    await expect(page.locator('.inspector input').first()).toBeDisabled();
+
+    // A drag does not move the node, and Delete does not remove it.
+    const node = canvasNode(page, 'Orders DB');
+    const before = (await node.boundingBox())!;
+    // Dragging a node that can't move pans the view instead, so compare it with its neighbour.
+    const offset = async () =>
+      (await node.boundingBox())!.x - (await canvasNode(page, 'Web').boundingBox())!.x;
+    const apart = await offset();
+    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(before.x + before.width / 2 + 120, before.y + 80, { steps: 8 });
+    await page.mouse.up();
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.react-flow__node')).toHaveCount(3);
+    expect(await editorDoc(page)).toBe(broken);
+    expect(await offset()).toBeCloseTo(apart, 0);
+
+    // The context menu keeps only what looks or navigates.
+    await node.click({ button: 'right' });
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: 'Reveal in code' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /Delete/ })).toHaveCount(0);
+    await expect(menu.getByRole('menuitem', { name: 'Connect to…' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    expect(await editorDoc(page)).toBe(broken);
+
+    // Connect to… from the command palette says why instead of opening.
+    await page.keyboard.press('ControlOrMeta+K');
+    await page.keyboard.type('connect to');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: /^Connect .* to…$/ })).toHaveCount(0);
+    await expect(
+      page.getByText('Fix the problem in the text to edit the diagram').first(),
+    ).toBeVisible();
+    expect(await editorDoc(page)).toBe(broken);
+  });
+
+  test('warnings do not block saving or exporting', async ({ page }) => {
+    await page.goto('/');
+    await setEditorText(page, WARNED);
+    await expect(page.locator('.problems')).toContainText('unknown icon');
+    const download = page.waitForEvent('download');
+    await menuAction(page, 'Export', 'Export SVG');
+    expect((await download).suggestedFilename()).toMatch(/\.svg$/);
   });
 });
 
@@ -987,22 +1240,29 @@ test.describe('app bar, command palette and theme', () => {
     await expect(fileMenu).toBeVisible();
     await expect(file).toHaveAttribute('aria-expanded', 'true');
     const items = fileMenu.getByRole('menuitem');
-    await expect(items).toHaveText(['New', /Open…/, /Save/, /Save as…/, 'Import infrastructure…']);
+    await expect(items).toHaveText([
+      'New',
+      'New from template…',
+      /Open…/,
+      /Save/,
+      /Save as…/,
+      'Import infrastructure…',
+    ]);
     await expect(items.nth(0)).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(items.nth(1)).toBeFocused();
     await page.keyboard.press('End');
-    await expect(items.nth(4)).toBeFocused();
+    await expect(items.nth(5)).toBeFocused();
     // Wraps around, and Home goes back to the top.
     await page.keyboard.press('ArrowDown');
     await expect(items.nth(0)).toBeFocused();
     await page.keyboard.press('ArrowUp');
-    await expect(items.nth(4)).toBeFocused();
+    await expect(items.nth(5)).toBeFocused();
     await page.keyboard.press('Home');
     await expect(items.nth(0)).toBeFocused();
     // A letter jumps to the next item starting with it.
     await page.keyboard.press('s');
-    await expect(items.nth(2)).toBeFocused();
+    await expect(items.nth(3)).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(fileMenu).toBeHidden();
     await expect(file).toBeFocused();
@@ -2427,6 +2687,8 @@ test.describe('undo messages', () => {
   test('messages fade after 6 seconds, unless pointed at; the save state stays', async ({
     page,
   }) => {
+    // About 24 s of it is waiting for messages to fade, too close to the default 30 s limit.
+    test.slow();
     await page.goto('/');
     await setEditorText(page, PLACED);
     await selectNode(page, 'Alpha');
@@ -2687,6 +2949,7 @@ test.describe('saving by download', () => {
     const file = await openMenu(page, 'File');
     await expect(file.getByRole('menuitem')).toHaveText([
       'New',
+      'New from template…',
       /Open…/,
       /Download \.mmd/,
       /Save as…/,
@@ -2709,7 +2972,7 @@ test.describe('saving by download', () => {
         void d.dismiss();
       }),
     );
-    await menuAction(page, 'File', 'New');
+    await menuAction(page, 'File', /^New$/);
     expect(await asked).toMatch(
       /^Discard unsaved changes to untitled\.mmd\? The oldest is from \d+ seconds? ago\.$/,
     );
@@ -3141,5 +3404,481 @@ test.describe('context menu', () => {
     const size = page.viewportSize()!;
     expect(box.x + box.width).toBeLessThanOrEqual(size.width);
     expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+  });
+});
+
+test.describe('selection is linked between the editor and the canvas', () => {
+  test.use({ viewport: { width: 1600, height: 900 } });
+  const LINKED = `architecture-beta
+  group vpc(cloud)[VPC]
+  service web(server)[Web] in vpc
+  service db(database)[Orders DB] in vpc
+  service far(server)[Far away]
+
+  web:R --> L:db
+  %% @pos vpc 40 40 480 240
+  %% @pos web 40 80
+  %% @pos db 280 80
+  %% @pos far 3000 2400
+  %% @style web fill=blue
+`;
+  const line = (page: Page, text: string) =>
+    page.locator('.cm-line').filter({ hasText: text }).first();
+  const viewport = (page: Page) =>
+    page.locator('.react-flow__viewport').evaluate((el) => (el as HTMLElement).style.transform);
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+    await setEditorText(page, LINKED);
+    await expect(page.locator('.react-flow__node')).toHaveCount(4);
+    await canvasSettled(page);
+  });
+
+  test('selecting a node marks its line and dims its directives, without taking the focus', async ({
+    page,
+  }) => {
+    await selectNode(page, 'Web');
+    const marked = page.locator('.cm-line.cm-sync-selected');
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveText('  service web(server)[Web] in vpc');
+    const dimmed = page.locator('.cm-line.cm-sync-directive');
+    await expect(dimmed).toHaveText(['  %% @pos web 40 80', '  %% @style web fill=blue']);
+    // Told apart by a bar at the line start, not by color alone.
+    await expect(marked).toHaveCSS('border-left-style', 'solid');
+    await expect(dimmed.first()).toHaveCSS('border-left-style', 'dashed');
+    await expect(page.locator('.cm-content')).not.toBeFocused();
+
+    // Every node of a multi-selection is marked.
+    await canvasNode(page, 'Orders DB').click({ modifiers: ['Shift'] });
+    await expect(marked).toHaveCount(2);
+    await expect(dimmed).toHaveCount(3);
+
+    // A connection marks its line; clearing the selection clears the marks.
+    await page.keyboard.press('Escape');
+    await expect(marked).toHaveCount(0);
+    await expect(dimmed).toHaveCount(0);
+  });
+
+  test('the cursor on a connection or a directive line selects it on the canvas', async ({
+    page,
+  }) => {
+    await line(page, 'web:R --> L:db').click();
+    await expect(inspectorHeading(page)).toHaveText('Connection');
+    await expect(page.locator('.react-flow__edge.selected')).toHaveCount(1);
+    await expect(page.locator('.cm-line.cm-sync-selected')).toHaveText('  web:R --> L:db');
+    // The cursor stays in the editor.
+    await expect(page.locator('.cm-content')).toBeFocused();
+
+    await line(page, '%% @pos db').click();
+    await expect(canvasNode(page, 'Orders DB')).toHaveClass(/selected/);
+    await expect(page.locator('.inspector').getByLabel('Label', { exact: true })).toHaveValue(
+      'Orders DB',
+    );
+
+    // A line without an item leaves the selection alone.
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.waitForTimeout(400);
+    await expect(canvasNode(page, 'Orders DB')).toHaveClass(/selected/);
+  });
+
+  test('the canvas pans to an item off-screen, and only then', async ({ page }) => {
+    const before = await viewport(page);
+    await line(page, 'service db(').click();
+    await expect(canvasNode(page, 'Orders DB')).toHaveClass(/selected/);
+    await page.waitForTimeout(300);
+    expect(await viewport(page)).toBe(before);
+
+    await expect(canvasNode(page, 'Far away')).not.toBeInViewport();
+    await line(page, 'service far(').click();
+    await expect(canvasNode(page, 'Far away')).toHaveClass(/selected/);
+    await expect(canvasNode(page, 'Far away')).toBeInViewport();
+    expect(await viewport(page)).not.toBe(before);
+  });
+
+  test('typing in the editor does not change the canvas selection', async ({ page }) => {
+    await selectNode(page, 'Web');
+    // An empty line: the selection stays.
+    await page.locator('.cm-line').nth(5).click();
+    await page.keyboard.type('  service extra(server)[Extra]', { delay: 20 });
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('  extra:R --> L:web', { delay: 20 });
+    await expect(page.locator('.react-flow__node')).toHaveCount(5);
+    await page.waitForTimeout(500);
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(1);
+    await expect(canvasNode(page, 'Web')).toHaveClass(/selected/);
+    await expect(page.locator('.react-flow__edge.selected')).toHaveCount(0);
+    // The marks follow the text as it moves.
+    await expect(page.locator('.cm-line.cm-sync-selected')).toHaveText(
+      '  service web(server)[Web] in vpc',
+    );
+  });
+});
+
+test.describe('empty canvas and templates', () => {
+  const card = (page: Page) => page.locator('.empty-card');
+  const picker = (page: Page) => page.getByRole('dialog', { name: 'Start from a template' });
+  /** Templates and a node each one draws, by the name the picker shows. */
+  const TEMPLATE_NODES: [string, string, string][] = [
+    ['Three-tier web app', 'App server 1', 'title: Three-tier web application'],
+    ['Kubernetes platform', 'GitOps controller', 'title: Kubernetes platform'],
+    ['Event-driven', 'Orders queue', 'title: Event-driven serverless application'],
+    ['Data platform', 'Data warehouse', 'title: Data platform'],
+    ['Homelab', 'Reverse proxy', 'title: Homelab'],
+    ['Hybrid on-prem and cloud', 'Kubernetes cluster', 'title: Hybrid on-premises and cloud'],
+  ];
+
+  test.beforeEach(async ({ page }) => {
+    // The <input type=file> path and downloads, so Playwright can choose and save files.
+    await page.addInitScript(() => {
+      delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+      delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    });
+  });
+
+  test('the demo opens on the sample; File › New shows the empty-canvas card', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.react-flow__node')).toHaveCount(9);
+    await expect(card(page)).toHaveCount(0);
+    await menuAction(page, 'File', /^New$/);
+    await expect(card(page)).toBeVisible();
+    await expect(card(page)).toContainText('This diagram is empty');
+    await expect(card(page)).toContainText(
+      `Drag an icon from the palette or press ${process.platform === 'darwin' ? '⌘K' : 'Ctrl+K'}`,
+    );
+    const buttons = card(page).getByRole('button');
+    await expect(buttons).toHaveText([
+      'Start from a template',
+      'Import infrastructure…',
+      'Open a .mmd file',
+    ]);
+    await expect(buttons.first()).toHaveClass(/primary/);
+    // Adding a node by hand takes the card away; deleting it brings it back.
+    await page.locator('.palette .tile[title="Server"]').click();
+    await expect(page.locator('.react-flow__node')).toHaveCount(1);
+    await expect(card(page)).toHaveCount(0);
+    await selectNode(page, 'Server');
+    await page.keyboard.press('Delete');
+    await expect(page.locator('.react-flow__node')).toHaveCount(0);
+    await expect(card(page)).toBeVisible();
+  });
+
+  test('the card does not show over the Mermaid preview', async ({ page }) => {
+    await page.goto('/');
+    await menuAction(page, 'File', /^New$/);
+    await expect(card(page)).toBeVisible();
+    await page.getByRole('tab', { name: 'Mermaid preview' }).click();
+    await expect(card(page)).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Canvas' }).click();
+    await expect(card(page)).toBeVisible();
+  });
+
+  test('Open a .mmd file on the card opens a file', async ({ page }) => {
+    await page.goto('/');
+    await menuAction(page, 'File', /^New$/);
+    const chooser = page.waitForEvent('filechooser');
+    await card(page).getByRole('button', { name: 'Open a .mmd file' }).click();
+    await (
+      await chooser
+    ).setFiles({ name: 'plain.mmd', mimeType: 'text/plain', buffer: Buffer.from(SIMPLE) });
+    await expect(page.locator('.file-name')).toHaveText('plain.mmd');
+    await expect(canvasNode(page, 'Orders DB')).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test('Import infrastructure… on the card imports straight away', async ({ page }) => {
+    await page.goto('/');
+    await menuAction(page, 'File', /^New$/);
+    const chooser = page.waitForEvent('filechooser');
+    await card(page).getByRole('button', { name: 'Import infrastructure…' }).click();
+    await (await chooser).setFiles(TERRAFORM);
+    await expect(page.locator('.react-flow__node')).toHaveCount(5);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test('the picker shows six templates with a name, a description and a preview', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await menuAction(page, 'File', /^New$/);
+    await card(page).getByRole('button', { name: 'Start from a template' }).click();
+    const dialog = picker(page);
+    await expect(dialog).toBeVisible();
+    const cards = dialog.locator('.template-card');
+    await expect(cards).toHaveCount(6);
+    await expect(dialog.locator('.template-name')).toHaveText(TEMPLATE_NODES.map(([n]) => n));
+    for (const description of await dialog.locator('.template-description').allTextContents())
+      expect(description.length).toBeGreaterThan(20);
+    const previews = dialog.locator('img.template-preview');
+    await expect(previews).toHaveCount(6);
+    for (const img of await previews.all()) {
+      await expect(img).toHaveAttribute('src', /^data:image\/svg\+xml/);
+      // Decoded: the SVG is a valid image.
+      await expect
+        .poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth))
+        .toBeGreaterThan(100);
+    }
+    // Cancel and Escape close it and leave the document alone.
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(card(page)).toBeVisible();
+  });
+
+  for (const [name, node, title] of TEMPLATE_NODES) {
+    test(`picking "${name}" loads it as a new untitled document`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto('/');
+      await menuAction(page, 'File', 'New from template…');
+      await picker(page).locator('.template-card', { hasText: name }).click();
+      await expect(picker(page)).toBeHidden();
+      await expect(canvasNode(page, node).first()).toBeVisible();
+      await expect(page.locator('.cm-content')).toContainText(title);
+      await expect(page.locator('.cm-content')).toContainText('%% @pos');
+      await expect(page.locator('.file-name')).toHaveText('untitled.mmd');
+      // Nothing to save yet, so no unsaved dot.
+      await expect(page).toHaveTitle(/^untitled\.mmd/);
+      await expect(card(page)).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('the command palette opens the picker, and the real Mermaid renderer draws a template', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.keyboard.press('ControlOrMeta+K');
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await palette.getByRole('combobox').fill('template');
+    await expect(palette.getByRole('option').first()).toHaveText(/New from template…/);
+    await page.keyboard.press('Enter');
+    await expect(picker(page)).toBeVisible();
+    await picker(page).locator('.template-card', { hasText: 'Homelab' }).click();
+    await expect(canvasNode(page, 'Reverse proxy')).toBeVisible();
+    await page.getByRole('tab', { name: 'Mermaid preview' }).click();
+    await expect(page.locator('.preview svg').first()).toBeVisible();
+    await expect(page.locator('.preview')).toContainText('Reverse proxy');
+  });
+
+  test('with unsaved changes it asks first; declining keeps the work', async ({ page }) => {
+    await page.goto('/');
+    await setEditorText(page, SIMPLE);
+    await expect(page).toHaveTitle(/^• /);
+    await menuAction(page, 'File', 'New from template…');
+    let asked = '';
+    page.once('dialog', (d) => {
+      asked = d.message();
+      void d.dismiss();
+    });
+    await picker(page).locator('.template-card', { hasText: 'Data platform' }).click();
+    await expect.poll(() => asked).toMatch(/^Discard unsaved changes to untitled\.mmd\?/);
+    // Still asking which template: the picker stays, and the work is untouched.
+    await expect(picker(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(picker(page)).toBeHidden();
+    await expect(page.locator('.react-flow__node')).toHaveCount(3);
+    await expect(page.locator('.cm-content')).toContainText('Orders DB');
+
+    // Accepting replaces it.
+    await menuAction(page, 'File', 'New from template…');
+    page.once('dialog', (d) => void d.accept());
+    await picker(page).locator('.template-card', { hasText: 'Data platform' }).click();
+    await expect(canvasNode(page, 'Data warehouse')).toBeVisible();
+    await expect(page.locator('.cm-content')).not.toContainText('Orders DB');
+  });
+
+  test('a template never writes to the open file', async ({ page }) => {
+    await page.goto('/');
+    const open = page.waitForEvent('filechooser');
+    await menuAction(page, 'File', 'Open…');
+    await (
+      await open
+    ).setFiles({ name: 'plain.mmd', mimeType: 'text/plain', buffer: Buffer.from(SIMPLE) });
+    await expect(page.locator('.file-name')).toHaveText('plain.mmd');
+    // The file had no positions, so the layout it got counts as a change: confirm discarding it.
+    page.once('dialog', (d) => void d.accept());
+    await menuAction(page, 'File', 'New from template…');
+    await picker(page).locator('.template-card', { hasText: 'Event-driven' }).click();
+    await expect(canvasNode(page, 'Orders queue')).toBeVisible();
+    await expect(page.locator('.file-name')).toHaveText('untitled.mmd');
+    // Save has no file to write to any more: it downloads (or asks where to save).
+    const download = page.waitForEvent('download');
+    await page.keyboard.press('ControlOrMeta+S');
+    expect((await download).suggestedFilename()).toBe('untitled.mmd');
+  });
+
+  test('the card and the picker follow right-to-left layouts', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('opsdraw:language', 'he'));
+    await page.goto('/');
+    await expect(page.locator('.app')).toHaveAttribute('dir', 'rtl');
+    await page.locator('.appbar-start button').first().click();
+    await page.getByRole('menuitem').first().click();
+    await expect(card(page)).toBeVisible();
+    await expect(card(page).getByRole('button').first()).toHaveText('התחלה מתבנית');
+    await card(page).getByRole('button').first().click();
+    const dialog = page.getByRole('dialog', { name: 'התחלה מתבנית' });
+    await expect(dialog.locator('.template-card')).toHaveCount(6);
+    // The first card sits at the right in a right-to-left grid.
+    const first = (await dialog.locator('.template-card').nth(0).boundingBox())!;
+    const second = (await dialog.locator('.template-card').nth(1).boundingBox())!;
+    expect(first.x).toBeGreaterThan(second.x);
+  });
+});
+
+test.describe('find in diagram', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+    });
+  });
+
+  // Wider than the canvas at 75 %, so "Orders queue" starts out of view.
+  const FIND = `architecture-beta
+  group vpc(cloud)[VPC]
+  group far(cloud)[Far away]
+  service web(server)[Web] in vpc
+  service db(database)[Orders DB] in vpc
+  service queue(server)[Orders queue] in far
+  service cache(database)[מטמון הזמנות] in vpc
+  web:R -[writes]-> L:db
+  web:B -[enqueues]-> T:queue
+  %% @pos vpc 40 40 520 260
+  %% @pos web 40 60
+  %% @pos db 280 60
+  %% @pos cache 160 160
+  %% @pos far 3400 1800 320 220
+  %% @pos queue 100 80
+`;
+
+  async function openFind(page: Page) {
+    await page.goto('/');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    const chooser = page.waitForEvent('filechooser');
+    await menuAction(page, 'File', 'Open…');
+    await (
+      await chooser
+    ).setFiles({
+      name: 'find.mmd',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(FIND),
+    });
+    await expect(page.locator('.react-flow__node')).toHaveCount(6);
+    await canvasSettled(page);
+  }
+
+  const findBox = (page: Page) => page.getByRole('search', { name: 'Find in diagram' });
+  const labelField = (page: Page) =>
+    page.locator('.inspector label', { hasText: 'Label' }).locator('input');
+
+  test('Ctrl+F finds a node by label, cycles with Enter and keeps the selection on Escape', async ({
+    page,
+  }) => {
+    await openFind(page);
+    await expect(canvasNode(page, 'Orders queue')).not.toBeInViewport();
+    await canvasNode(page, 'Web').click();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+F');
+    const input = findBox(page).getByRole('searchbox', { name: 'Find in diagram' });
+    await expect(input).toBeFocused();
+    const status = findBox(page).getByRole('status');
+
+    await page.keyboard.type('orders');
+    await expect(status).toHaveText('2 matches');
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('1 of 2: Orders DB');
+    await expect(page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'db');
+    await expect(labelField(page)).toHaveValue('Orders DB');
+    await expect(input).toBeFocused();
+
+    // Enter again goes to the next match, which the view brings into sight.
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('2 of 2: Orders queue');
+    await expect(page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'queue');
+    await expect(labelField(page)).toHaveValue('Orders queue');
+    await expect(canvasNode(page, 'Orders queue')).toBeInViewport({ ratio: 0.99 });
+    // The zoom stays readable, once the 200 ms centring animation has finished.
+    await expect.poll(() => canvasZoom(page)).toBeGreaterThanOrEqual(0.75 - 0.001);
+
+    // Past the last it wraps; Shift+Enter goes back.
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('1 of 2: Orders DB');
+    await page.keyboard.press('Shift+Enter');
+    await expect(status).toHaveText('2 of 2: Orders queue');
+    await holdsStill(canvasNode(page, 'Orders queue'));
+
+    // Escape closes the box, keeps the selection, and gives the keyboard back to the canvas.
+    await page.keyboard.press('Escape');
+    await expect(findBox(page)).toHaveCount(0);
+    await expect(page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'queue');
+    await expect(page.locator('.canvas')).toBeFocused();
+
+    // A find counts as moving the view: hiding a panel does not re-fit it away.
+    await page.keyboard.press('ControlOrMeta+B');
+    await page.waitForTimeout(300);
+    await expect(canvasNode(page, 'Orders queue')).toBeInViewport();
+
+    // Escape on the canvas then clears the selection, as usual.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
+
+    // Ctrl+F again shows the last search, selected for typing over.
+    await page.keyboard.press('ControlOrMeta+F');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('orders');
+    await page.keyboard.type('zzzq');
+    await expect(status).toHaveText('No matches');
+  });
+
+  test('finds Hebrew labels and connection labels; an edge hit selects the edge', async ({
+    page,
+  }) => {
+    await openFind(page);
+    await canvasNode(page, 'Web').click();
+    await page.keyboard.press('ControlOrMeta+F');
+    const status = findBox(page).getByRole('status');
+    await page.keyboard.type('הזמנות');
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('1 of 1: מטמון הזמנות');
+    await expect(page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'cache');
+
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('ENQUEUES');
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('1 of 1: enqueues (Web → Orders queue)');
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
+    await expect(page.locator('.react-flow__edge.selected')).toHaveCount(1);
+    await expect(page.locator('.inspector h2')).toHaveText('Connection');
+    await expect(page.locator('.inspector input').first()).toHaveValue('enqueues');
+  });
+
+  test('Ctrl+F in the code editor opens its own search', async ({ page }) => {
+    await openFind(page);
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+F');
+    await expect(page.locator('.cm-search')).toBeVisible();
+    await expect(findBox(page)).toHaveCount(0);
+  });
+
+  test('View › Find… opens the box too', async ({ page }) => {
+    await openFind(page);
+    await menuAction(page, 'View', /^Find/);
+    await expect(findBox(page).getByRole('searchbox')).toBeFocused();
+    await findBox(page).getByRole('button', { name: 'Close' }).click();
+    await expect(findBox(page)).toHaveCount(0);
+  });
+
+  test('Ctrl+K lists nodes and groups under "Go to"', async ({ page }) => {
+    await openFind(page);
+    await page.locator('.statusbar').click();
+    await page.keyboard.press('ControlOrMeta+K');
+    const dialog = page.getByRole('dialog', { name: 'Command palette' });
+    await page.keyboard.type('far away');
+    await expect(dialog.locator('.command-group').first()).toHaveText('Go to');
+    await expect(dialog.getByRole('option').first()).toHaveText('Far away');
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'far');
+    await expect(labelField(page)).toHaveValue('Far away');
+    await expect(canvasNode(page, 'Far away').first()).toBeInViewport();
   });
 });
