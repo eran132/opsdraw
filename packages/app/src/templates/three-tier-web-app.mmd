@@ -29,7 +29,7 @@ architecture-beta
   app1:B --> T:cache
   app2:T --> B:cache
   app1:R -[SQL]-> T:db
-  app2:R -[SQL]-> B:db
+  app2:R -[SQL]-> L:db
   app2:B -[credentials]-> T:secrets
   waf:B -[logs]-> T:monitoring
 
