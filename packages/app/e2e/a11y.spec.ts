@@ -86,3 +86,57 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+/**
+ * Reduced motion (UX decision D38, issue #12, WCAG 2.3.3): a fit the user asks for glides, unless
+ * the OS asks for reduced motion, when it jumps straight to the end.
+ */
+test.describe('reduced motion', () => {
+  const zoom = (page: Page) =>
+    page
+      .locator('.react-flow__viewport')
+      .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+
+  /** Zooms to 100%, then presses Shift+1 and returns every distinct view transform drawn after. */
+  async function framesOfFit(page: Page) {
+    await openApp(page);
+    const pane = (await page.locator('.react-flow__pane').boundingBox())!;
+    await page.mouse.click(pane.x + 8, pane.y + 8);
+    await page.keyboard.press('Shift+Digit0');
+    await expect.poll(() => zoom(page)).toBeCloseTo(1, 2);
+    await page.evaluate(() => {
+      const el = document.querySelector('.react-flow__viewport')!;
+      const w = window as unknown as { fitFrames: string[]; fitDone: boolean };
+      w.fitFrames = [];
+      w.fitDone = false;
+      const start = performance.now();
+      const tick = () => {
+        w.fitFrames.push(getComputedStyle(el).transform);
+        if (performance.now() - start < 800) requestAnimationFrame(tick);
+        else w.fitDone = true;
+      };
+      requestAnimationFrame(tick);
+    });
+    await page.keyboard.press('Shift+Digit1');
+    await page.waitForFunction(() => (window as unknown as { fitDone: boolean }).fitDone);
+    // The fitted zoom differs from 100%, so the view did move.
+    expect(await zoom(page)).not.toBeCloseTo(1, 2);
+    const frames = await page.evaluate(
+      () => (window as unknown as { fitFrames: string[] }).fitFrames,
+    );
+    return [...new Set(frames)];
+  }
+
+  test('Shift+1 jumps to the fitted view without animating', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const frames = await framesOfFit(page);
+    // At most the view before the key press and the fitted view: no frame in between.
+    expect(frames.length).toBeLessThanOrEqual(2);
+  });
+
+  test('Shift+1 glides to the fitted view when motion is allowed', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const frames = await framesOfFit(page);
+    expect(frames.length).toBeGreaterThan(2);
+  });
+});

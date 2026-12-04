@@ -39,6 +39,7 @@ import { CanvasActionsContext, nodeTypes, type ArchFlowNode } from './nodes';
 import { edgeTypes } from './edges';
 import { LabelEditContext, cleanLabelInput, type EditTarget } from './LabelEditor';
 import { useTheme } from './theme';
+import { VIEW_ANIMATION_MS, useReducedMotion } from './useReducedMotion';
 import { copySelection, cutSelection, duplicateSelection, pasteClipboard } from './clipboard';
 import { ContextMenu, shortcut, type MenuEntry } from './Menu';
 import {
@@ -233,6 +234,8 @@ export function Canvas({
   const rf = useReactFlow<ArchFlowNode>();
   const store = useStoreApi<ArchFlowNode>();
   const theme = useTheme().resolved;
+  // A view move the user asks for glides, unless the OS asks for reduced motion (D38).
+  const viewDuration = useReducedMotion() ? 0 : VIEW_ANIMATION_MS;
   const selectedKey = selectedNodeIds(selection).join('\n');
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
@@ -286,41 +289,48 @@ export function Canvas({
   /**
    * Fits the diagram into the canvas, but not below MIN_FIT_ZOOM: small text is unreadable and
    * the minimap shows the rest. A diagram that does not fit at that zoom is centred on its
-   * top-left group (or its top-left node when it has no groups).
+   * top-left group (or its top-left node when it has no groups). Automatic re-fits jump; a fit
+   * the user asked for passes a `duration` to glide there.
    */
-  const fit = useCallback(() => {
-    const el = container.current;
-    const all = rf.getNodes();
-    if (!el || !el.clientWidth || !el.clientHeight || !all.length) {
-      void rf.fitView({ padding: FIT_PADDING });
-      return;
-    }
-    const { clientWidth: w, clientHeight: h } = el;
-    const whole = getViewportForBounds(rf.getNodesBounds(all), w, h, 0.1, 2, FIT_PADDING);
-    if (whole.zoom >= MIN_FIT_ZOOM) {
-      void rf.setViewport(whole);
-      return;
-    }
-    const topLevel = all.filter((n) => !n.parentId);
-    const groups = topLevel.filter((n) => n.type === 'group');
-    let anchor: { x: number; y: number; w: number; h: number } | null = null;
-    for (const n of groups.length ? groups : topLevel) {
-      const r = rectOf(n.id);
-      if (r && (!anchor || r.x + r.y < anchor.x + anchor.y)) anchor = r;
-    }
-    if (!anchor) return;
-    const z = MIN_FIT_ZOOM;
-    // Centred along each axis where the anchor fits, else its start edge just inside the canvas.
-    const along = (start: number, size: number, room: number) =>
-      size * z <= room - 2 * FIT_MARGIN
-        ? room / 2 - (start + size / 2) * z
-        : FIT_MARGIN - start * z;
-    void rf.setViewport({
-      x: along(anchor.x, anchor.w, w),
-      y: along(anchor.y, anchor.h, h),
-      zoom: z,
-    });
-  }, [rf, rectOf]);
+  const fit = useCallback(
+    (duration = 0) => {
+      const el = container.current;
+      const all = rf.getNodes();
+      if (!el || !el.clientWidth || !el.clientHeight || !all.length) {
+        void rf.fitView({ padding: FIT_PADDING, duration });
+        return;
+      }
+      const { clientWidth: w, clientHeight: h } = el;
+      const whole = getViewportForBounds(rf.getNodesBounds(all), w, h, 0.1, 2, FIT_PADDING);
+      if (whole.zoom >= MIN_FIT_ZOOM) {
+        void rf.setViewport(whole, { duration });
+        return;
+      }
+      const topLevel = all.filter((n) => !n.parentId);
+      const groups = topLevel.filter((n) => n.type === 'group');
+      let anchor: { x: number; y: number; w: number; h: number } | null = null;
+      for (const n of groups.length ? groups : topLevel) {
+        const r = rectOf(n.id);
+        if (r && (!anchor || r.x + r.y < anchor.x + anchor.y)) anchor = r;
+      }
+      if (!anchor) return;
+      const z = MIN_FIT_ZOOM;
+      // Centred along each axis where the anchor fits, else its start edge just inside the canvas.
+      const along = (start: number, size: number, room: number) =>
+        size * z <= room - 2 * FIT_MARGIN
+          ? room / 2 - (start + size / 2) * z
+          : FIT_MARGIN - start * z;
+      void rf.setViewport(
+        {
+          x: along(anchor.x, anchor.w, w),
+          y: along(anchor.y, anchor.h, h),
+          zoom: z,
+        },
+        { duration },
+      );
+    },
+    [rf, rectOf],
+  );
 
   useEffect(() => {
     fitting.current = true;
@@ -521,8 +531,8 @@ export function Canvas({
   /** Fits the whole diagram, and keeps it fitted as the canvas resizes, as on load. */
   const fitDiagram = useCallback(() => {
     userMoved.current = false;
-    fit();
-  }, [fit]);
+    fit(viewDuration);
+  }, [fit, viewDuration]);
 
   /** Shift+1 fits the diagram, Shift+2 the selection, Shift+0 zooms to 100%. */
   const viewKey = useCallback(
@@ -535,17 +545,21 @@ export function Canvas({
         const ids = selectedNodeIds(selectionRef.current);
         if (!ids.length) return false;
         userMoved.current = true;
-        void rf.fitView({ nodes: ids.map((id) => ({ id })), padding: 0.15 });
+        void rf.fitView({
+          nodes: ids.map((id) => ({ id })),
+          padding: 0.15,
+          duration: viewDuration,
+        });
         return true;
       }
       if (code === 'Digit0') {
         userMoved.current = true;
-        void rf.zoomTo(1);
+        void rf.zoomTo(1, { duration: viewDuration });
         return true;
       }
       return false;
     },
-    [fitDiagram, rf],
+    [fitDiagram, rf, viewDuration],
   );
 
   const onDrop = useCallback(

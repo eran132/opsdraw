@@ -37,6 +37,8 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
 
 - CLI help and README list `.tofu` and `.tfstate` and mention `terraform show -json` input.
 - MCP tool descriptions mention plan/state JSON and point `validate` at `describe_format`.
+- App: Shift+1, Shift+2, Shift+0 and Fit diagram glide to the new view in 200 ms, and jump
+  straight there when the OS asks for reduced motion (#12, WCAG 2.3.3).
 
 ### Fixed
 
