@@ -107,6 +107,7 @@ export function Editor({
 }: Props) {
   const { t } = useTranslation();
   const dark = useTheme().resolved === 'dark';
+  const label = t('panes.name.editor');
   const view = useRef<EditorView | null>(null);
   const problemsRef = useRef(problems);
   problemsRef.current = problems;
@@ -127,14 +128,18 @@ export function Editor({
 
   const cursorLine = useRef(onCursorLine);
   cursorLine.current = onCursorLine;
+  // The content attributes name the text field for screen readers. tabindex="0" changes nothing
+  // for the keyboard (the field is contenteditable, so already a tab stop) but lets axe see that
+  // the scroller around it holds focusable content (scrollable-region-focusable, D39).
   const extensions = useMemo(
     () => [
       theme,
       EditorView.lineWrapping,
       lintGutter(),
+      EditorView.contentAttributes.of({ 'aria-label': label, tabindex: '0' }),
       selectionSync((line) => cursorLine.current?.(line)),
     ],
-    [],
+    [label],
   );
 
   // Runs after CodeMirror has taken the new text, so the line numbers match its document.
