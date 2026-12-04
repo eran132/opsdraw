@@ -1355,6 +1355,39 @@ button.problem-fix {
   opacity: 0.6;
 }
 
+/* While it is dimmed the canvas is read-only: no group resize handles. */
+.canvas[data-readonly] .react-flow__resize-control {
+  display: none;
+}
+
+.pane > .inspector-lock {
+  flex: none;
+  margin: 0;
+  padding: 6px var(--space-3);
+  border-bottom: 1px solid var(--danger);
+  background: var(--danger-subtle);
+  font-size: var(--text-sm);
+}
+
+.inspector-fieldset {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.inspector-fieldset > .inspector {
+  flex: 1;
+  min-height: 0;
+}
+
+.inspector-fieldset:disabled > .inspector {
+  opacity: 0.6;
+}
+
 button.stale-badge {
   min-width: 0;
   flex-shrink: 1;

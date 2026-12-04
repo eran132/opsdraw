@@ -115,6 +115,7 @@ const ja: Messages = {
     more_other: 'ほか {{count}} 件の問題がエディターに表示されています',
     stale_one: '最後の有効なバージョンを表示中 · {{count}} 件の問題',
     stale_other: '最後の有効なバージョンを表示中 · {{count}} 件の問題',
+    readOnly: 'ダイアグラムを編集するには、テキストの問題を修正してください',
   },
   file: {
     untitled: 'untitled.mmd',

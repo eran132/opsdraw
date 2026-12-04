@@ -711,6 +711,51 @@ test.describe('problems', () => {
     await expect(page.locator('.react-flow__node')).toHaveCount(4);
   });
 
+  test('the dimmed canvas is read-only: drag, delete and the inspector leave the text alone', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await setEditorText(page, SIMPLE);
+    await expect(page.locator('.react-flow__node')).toHaveCount(3);
+    await page.keyboard.insertText('  oops this is wrong\n');
+    await expect(page.locator('.stage-body')).toHaveAttribute('data-stale', 'true');
+    const broken = await editorDoc(page);
+    expect(broken).toContain('oops this is wrong');
+
+    // Selection still works.
+    await selectNode(page, 'Orders DB');
+    await expect(page.locator('.inspector-lock')).toHaveText(
+      'Fix the problem in the text to edit the diagram',
+    );
+    await expect(page.locator('.inspector-fieldset')).toHaveAttribute('disabled', '');
+    await expect(page.locator('.inspector input').first()).toBeDisabled();
+
+    // A drag does not move the node, and Delete does not remove it.
+    const node = canvasNode(page, 'Orders DB');
+    const before = (await node.boundingBox())!;
+    // Dragging a node that can't move pans the view instead, so compare it with its neighbour.
+    const offset = async () =>
+      (await node.boundingBox())!.x - (await canvasNode(page, 'Web').boundingBox())!.x;
+    const apart = await offset();
+    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(before.x + before.width / 2 + 120, before.y + 80, { steps: 8 });
+    await page.mouse.up();
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.react-flow__node')).toHaveCount(3);
+    expect(await editorDoc(page)).toBe(broken);
+    expect(await offset()).toBeCloseTo(apart, 0);
+
+    // The context menu keeps only what looks or navigates.
+    await node.click({ button: 'right' });
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: 'Reveal in code' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /Delete/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    expect(await editorDoc(page)).toBe(broken);
+  });
+
   test('warnings do not block saving or exporting', async ({ page }) => {
     await page.goto('/');
     await setEditorText(page, WARNED);

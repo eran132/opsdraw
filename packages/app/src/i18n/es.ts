@@ -116,6 +116,7 @@ const es: Messages = {
     more_other: '{{count}} problemas más están marcados en el editor',
     stale_one: 'Se muestra la última versión válida · {{count}} problema',
     stale_other: 'Se muestra la última versión válida · {{count}} problemas',
+    readOnly: 'Corrige el problema en el texto para editar el diagrama',
   },
   file: {
     untitled: 'untitled.mmd',

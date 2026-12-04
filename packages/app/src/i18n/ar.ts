@@ -114,6 +114,7 @@ const ar: Messages = {
     more_other: '{{count}} مشكلات أخرى مُعلَّمة في المحرر',
     stale_one: 'عرض آخر نسخة صالحة · {{count}} مشكلة',
     stale_other: 'عرض آخر نسخة صالحة · {{count}} مشكلات',
+    readOnly: 'أصلح المشكلة في النص لتتمكن من تحرير المخطط',
   },
   file: {
     untitled: 'untitled.mmd',

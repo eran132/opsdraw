@@ -115,6 +115,7 @@ const he: Messages = {
     more_other: 'עוד {{count}} בעיות מסומנות בעורך',
     stale_one: 'מוצגת הגרסה התקינה האחרונה · בעיה אחת',
     stale_other: 'מוצגת הגרסה התקינה האחרונה · {{count}} בעיות',
+    readOnly: 'יש לתקן את הבעיה בטקסט כדי לערוך את התרשים',
   },
   file: {
     untitled: 'untitled.mmd',

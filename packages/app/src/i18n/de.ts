@@ -120,6 +120,7 @@ const de: Messages = {
     more_other: '{{count}} weitere Probleme sind im Editor markiert',
     stale_one: 'Letzte gültige Version · {{count}} Problem',
     stale_other: 'Letzte gültige Version · {{count}} Probleme',
+    readOnly: 'Behebe das Problem im Text, um das Diagramm zu bearbeiten',
   },
   file: {
     untitled: 'untitled.mmd',

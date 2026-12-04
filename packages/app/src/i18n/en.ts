@@ -116,6 +116,7 @@ const en = {
     more_other: '{{count}} more problems are marked in the editor',
     stale_one: 'Showing the last valid version · {{count}} problem',
     stale_other: 'Showing the last valid version · {{count}} problems',
+    readOnly: 'Fix the problem in the text to edit the diagram',
   },
   file: {
     untitled: 'untitled.mmd',

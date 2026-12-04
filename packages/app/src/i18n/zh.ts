@@ -115,6 +115,7 @@ const zh: Messages = {
     more_other: '编辑器中还标记了 {{count}} 个问题',
     stale_one: '显示最后一个有效版本 · {{count}} 个问题',
     stale_other: '显示最后一个有效版本 · {{count}} 个问题',
+    readOnly: '请先修正文本中的问题，再编辑图表',
   },
   file: {
     untitled: 'untitled.mmd',

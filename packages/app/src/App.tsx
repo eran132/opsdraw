@@ -160,6 +160,8 @@ export function App() {
   const parseTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Typed text the canvas has not caught up with yet. */
   const unparsed = useRef<string | null>(null);
+  /** The text has parse errors, so the canvas shows its last valid version, read-only (D24). */
+  const broken = useRef(false);
 
   /**
    * Text is the source of truth; the canvas follows the last version that parsed cleanly.
@@ -171,6 +173,7 @@ export function App() {
     const result = parseMermaid(next);
     setIsFlowchart(result.kind === 'flowchart');
     setErrors(result.errors);
+    broken.current = result.kind !== 'flowchart' && result.errors.length > 0;
     if (result.kind !== 'architecture' || result.errors.length) return undefined;
     setDiagram(result.diagram);
     setDiagramSource(next);
@@ -240,6 +243,7 @@ export function App() {
     redo.current = [];
     setDiagram(d);
     setErrors([]);
+    broken.current = false;
     setIsFlowchart(false);
     const next = serializeArchitecture(d);
     setDiagramSource(next);
@@ -282,8 +286,19 @@ export function App() {
    * resize), edges with a moved end get their sides re-picked, so lined-up nodes get a straight
    * edge, and routes that no longer fit are dropped.
    */
+  /**
+   * True, with a status message saying why, while the text does not parse: an edit would write
+   * the last valid diagram back over what was typed. Typing still waiting for its parse counts.
+   */
+  const readOnlyNow = useCallback(() => {
+    flushParse();
+    if (broken.current) flash(t('problems.readOnly'));
+    return broken.current;
+  }, [flash, flushParse, t]);
+
   const editDiagram = useCallback(
     (d: Diagram, action?: CanvasAction) => {
+      if (readOnlyNow()) return;
       const before = diagramRef.current;
       const next = repickMovedSides(before, d);
       const after = applyDiagram(next);
@@ -291,7 +306,7 @@ export function App() {
       const message = changeNotice(before, next, action, t);
       if (message) flash(message, after);
     },
-    [applyDiagram, flash, t],
+    [applyDiagram, flash, readOnlyNow, t],
   );
 
   /**
@@ -618,6 +633,7 @@ export function App() {
   }
 
   async function doLayout(direction: LayoutDirection) {
+    if (readOnlyNow()) return;
     const current = flushParse() ?? diagram;
     const after = applyDiagram(await layoutDiagram(current, direction));
     flash(t('status.laidOut'), after);
@@ -650,7 +666,7 @@ export function App() {
   }
 
   const pickIcon = (icon: string) => {
-    if (selection?.type !== 'node') return;
+    if (selection?.type !== 'node' || readOnlyNow()) return;
     const node = diagram.nodes.find((n) => n.id === selection.id);
     if (!node || node.kind === 'junction') return;
     applyDiagram({
@@ -661,6 +677,7 @@ export function App() {
 
   /** Adds a node in the middle of the visible canvas and selects it. */
   function addNode(item: PaletteItem) {
+    if (readOnlyNow()) return;
     const current = flushParse() ?? diagramRef.current;
     const id = makeId(
       item.kind === 'junction' ? 'junction' : item.label.toLowerCase(),
@@ -1081,6 +1098,7 @@ export function App() {
                   <button
                     type="button"
                     className="sm stale-badge"
+                    data-tooltip={t('problems.readOnly')}
                     onClick={() => goToLine(errors[0]!.line)}
                   >
                     <UiIcon name="circle-alert" size={14} />
@@ -1110,6 +1128,7 @@ export function App() {
                       onLabelDraft={setLabelDraft}
                       active={view === 'canvas'}
                       menuActions={menuActions}
+                      readOnly={stale}
                     />
                   </NodeProblemsContext.Provider>
                   {view === 'preview' && (
@@ -1124,13 +1143,19 @@ export function App() {
             </section>
           }
           inspector={
-            <Inspector
-              diagram={diagram}
-              selection={selection}
-              onChange={editDiagram}
-              onSelect={setSelection}
-              labelDraft={labelDraft}
-            />
+            <>
+              {stale && <p className="inspector-lock">{t('problems.readOnly')}</p>}
+              {/* Disabled while the canvas shows the last valid version (D24). */}
+              <fieldset className="inspector-fieldset" disabled={stale}>
+                <Inspector
+                  diagram={diagram}
+                  selection={selection}
+                  onChange={editDiagram}
+                  onSelect={setSelection}
+                  labelDraft={labelDraft}
+                />
+              </fieldset>
+            </>
           }
         />
         <ViewCenter target={viewCenter} />

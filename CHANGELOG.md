@@ -15,6 +15,8 @@ versioned separately on npm (`mcp-v*` tags publish the server).
   an amber corner badge with the message as a tooltip. Lint runs in a Web Worker after each parse.
 - App: while the text has parse errors, the canvas keeps the last valid diagram at 60 % opacity
   under a "Showing the last valid version · 1 problem" badge that jumps to the first error.
+  The dimmed canvas is read-only (selection, pan and zoom still work), so no edit can write the
+  old diagram over the text being fixed.
 - App: a context menu on the canvas (right-click, Shift+F10 or the Menu key). Nodes and
   selections get Edit label, Change icon…, Color, Move to group, Duplicate, Delete and Reveal in
   code; connections get Edit label, Arrows, Reverse, Delete and Reveal in code; the empty canvas
