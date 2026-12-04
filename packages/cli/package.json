@@ -48,7 +48,7 @@
   },
   "devDependencies": {
     "@opsdraw/core": "0.1.0",
-    "@types/node": "^22.0.0",
+    "@types/node": "^22.20.7",
     "tsup": "^9.0.0"
   },
   "publishConfig": {
