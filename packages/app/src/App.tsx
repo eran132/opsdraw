@@ -128,6 +128,12 @@ export function App() {
   const [draftKept, setDraftKept] = useState(false);
   const [legend, setLegend] = useState(false);
   const [commandsOpen, setCommandsOpen] = useState(false);
+  /** The auto layout that is running, if one is: its direction and how many nodes it places. */
+  const [layingOut, setLayingOut] = useState<{
+    direction: LayoutDirection;
+    count: number;
+  } | null>(null);
+  const layoutRunning = useRef(false);
   /** Center of the visible canvas in diagram coordinates, when the canvas is shown. */
   const viewCenter = useRef<() => { x: number; y: number } | null>(() => null);
   const editorView = useRef<EditorView | null>(null);
@@ -585,11 +591,33 @@ export function App() {
     setFitKey((k) => k + 1);
   }
 
+  /**
+   * Auto layout, which can take seconds on a large diagram. One runs at a time: a request while
+   * one runs is ignored, not queued. Typing goes on meanwhile; if the text changes before the
+   * layout finishes, its result is dropped rather than written over the newer edits.
+   */
   async function doLayout(direction: LayoutDirection) {
+    if (layoutRunning.current) return;
     const current = flushParse() ?? diagram;
-    const after = applyDiagram(await layoutDiagram(current, direction));
-    flash(t('status.laidOut'), after);
-    setFitKey((k) => k + 1);
+    const started = textRef.current;
+    layoutRunning.current = true;
+    // Groups are containers, not what the message counts.
+    const count = current.nodes.filter((n) => n.kind !== 'group').length;
+    setLayingOut({ direction, count });
+    try {
+      const laid = await layoutDiagram(current, direction);
+      if (textRef.current !== started) {
+        flash(t('status.layoutStale'));
+        return;
+      }
+      flash(t('status.laidOut'), applyDiagram(laid));
+      setFitKey((k) => k + 1);
+    } catch (e) {
+      flash(t('status.layoutFailed', { message: (e as Error)?.message ?? String(e) }));
+    } finally {
+      layoutRunning.current = false;
+      setLayingOut(null);
+    }
   }
 
   async function doConvert() {
@@ -680,6 +708,7 @@ export function App() {
   const menuActions: CanvasMenuActions = {
     add: () => setCommandsOpen(true),
     layout: (direction) => void doLayout(direction),
+    layoutBusy: !!layingOut,
     reveal(target) {
       const line = sourceLine(textRef.current, target);
       if (line === null) return;
@@ -796,6 +825,7 @@ export function App() {
       group: actions,
       icon: 'arrow-right-from-line',
       keywords: 'auto layout',
+      disabled: !!layingOut,
       run: () => void doLayout('RIGHT'),
     },
     {
@@ -804,6 +834,7 @@ export function App() {
       group: actions,
       icon: 'arrow-down-from-line',
       keywords: 'auto layout',
+      disabled: !!layingOut,
       run: () => void doLayout('DOWN'),
     },
     {
@@ -970,6 +1001,7 @@ export function App() {
         onImportIac={doImportIac}
         onExport={(kind) => void doExport(kind)}
         onLayout={(direction) => void doLayout(direction)}
+        layingOut={layingOut?.direction ?? null}
         onIconPacks={() => setPacksOpen(true)}
         onCommands={() => setCommandsOpen(true)}
         onAbout={() => setAboutOpen(true)}
@@ -1082,6 +1114,7 @@ export function App() {
       </ReactFlowProvider>
       <StatusBar
         saveState={saveState}
+        busy={layingOut ? t('status.layingOut', { count: layingOut.count }) : null}
         notice={notice}
         onUndo={() => {
           if (notice?.after === textRef.current) step(true);

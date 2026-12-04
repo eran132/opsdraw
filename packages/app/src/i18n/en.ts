@@ -281,6 +281,10 @@ const en = {
     terraformImported: 'Imported {{count}} resources',
     downloaded: 'Downloaded {{name}}',
     laidOut: 'Auto layout applied',
+    layingOut_one: 'Laying out {{count}} node…',
+    layingOut_other: 'Laying out {{count}} nodes…',
+    layoutStale: 'Auto layout discarded: the diagram changed while it ran',
+    layoutFailed: 'Auto layout failed: {{message}}',
     undo: 'Undo',
   },
 };

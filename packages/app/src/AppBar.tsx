@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { LayoutDirection } from '@opsdraw/core';
 import { LANGUAGES, chooseLanguage } from './i18n';
-import { UiIcon } from './Icon';
+import { Spinner, UiIcon } from './Icon';
 import { IS_MAC, MenuButton, shortcut } from './Menu';
 import { THEME_PREFERENCES, setThemePreference, useTheme } from './theme';
 import {
@@ -33,6 +33,8 @@ interface Props {
   onImportIac(): void;
   onExport(kind: 'svg' | 'png'): void;
   onLayout(direction: LayoutDirection): void;
+  /** The direction of the auto layout that is running; both buttons wait while one runs. */
+  layingOut?: LayoutDirection | null;
   onIconPacks(): void;
   onCommands(): void;
   onAbout(): void;
@@ -201,24 +203,27 @@ export function AppBar(p: Props) {
         />
         <span className="appbar-divider" />
         <div className="segmented" role="group" aria-label={t('toolbar.autoLayout')}>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t('toolbar.layoutRight')}
-            data-tooltip={t('toolbar.layoutRight')}
-            onClick={() => p.onLayout('RIGHT')}
-          >
-            <UiIcon name="arrow-right-from-line" />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t('toolbar.layoutDown')}
-            data-tooltip={t('toolbar.layoutDown')}
-            onClick={() => p.onLayout('DOWN')}
-          >
-            <UiIcon name="arrow-down-from-line" />
-          </button>
+          {(
+            [
+              ['RIGHT', 'toolbar.layoutRight', 'arrow-right-from-line'],
+              ['DOWN', 'toolbar.layoutDown', 'arrow-down-from-line'],
+            ] as const
+          ).map(([direction, label, icon]) => (
+            <button
+              key={direction}
+              type="button"
+              className="icon-button"
+              aria-label={t(label)}
+              data-tooltip={t(label)}
+              // aria-disabled, not disabled, so a keyboard user's focus stays on the button.
+              aria-disabled={p.layingOut ? true : undefined}
+              aria-busy={p.layingOut === direction || undefined}
+              // A click while a layout runs is ignored (App drops it too).
+              onClick={() => p.onLayout(direction)}
+            >
+              {p.layingOut === direction ? <Spinner /> : <UiIcon name={icon} />}
+            </button>
+          ))}
         </div>
       </div>
 

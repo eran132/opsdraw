@@ -289,6 +289,10 @@ const es: Messages = {
     terraformImported: 'Se importaron {{count}} recursos',
     downloaded: 'Se descargó {{name}}',
     laidOut: 'Diseño automático aplicado',
+    layingOut_one: 'Organizando {{count}} nodo…',
+    layingOut_other: 'Organizando {{count}} nodos…',
+    layoutStale: 'Diseño automático descartado: el diagrama cambió mientras se calculaba',
+    layoutFailed: 'Error en el diseño automático: {{message}}',
     undo: 'Deshacer',
   },
 };

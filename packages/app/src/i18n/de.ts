@@ -294,6 +294,10 @@ const de: Messages = {
     terraformImported: '{{count}} Ressourcen importiert',
     downloaded: '{{name}} heruntergeladen',
     laidOut: 'Auto-Layout angewendet',
+    layingOut_one: 'Layout für {{count}} Knoten wird berechnet…',
+    layingOut_other: 'Layout für {{count}} Knoten wird berechnet…',
+    layoutStale: 'Auto-Layout verworfen: Das Diagramm wurde währenddessen geändert',
+    layoutFailed: 'Auto-Layout fehlgeschlagen: {{message}}',
     undo: 'Rückgängig',
   },
 };

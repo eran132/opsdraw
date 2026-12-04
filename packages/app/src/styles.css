@@ -1772,6 +1772,53 @@ input[aria-invalid='true'] {
   opacity: 0;
 }
 
+/* An auto layout running: its buttons wait, and the status bar says what is happening. */
+button[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+button[aria-disabled='true']:not([aria-busy='true']) {
+  opacity: 0.45;
+}
+
+.command-option[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.status-busy .spinner {
+  margin-inline-end: var(--space-1);
+  vertical-align: -2px;
+}
+
+.spinner,
+.spinner > span {
+  display: inline-flex;
+}
+
+.spinner-turning {
+  animation: spin 1s linear infinite;
+}
+
+.spinner > .spinner-still {
+  display: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner > .spinner-turning {
+    display: none;
+  }
+  .spinner > .spinner-still {
+    display: inline-flex;
+  }
+}
+
 @keyframes notice-in {
   from {
     opacity: 0;
