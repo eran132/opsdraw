@@ -2080,8 +2080,12 @@ test.describe('keyboard-operable canvas', () => {
     test('Connect to… creates an edge from the inspector, the command palette and the menu', async ({
       page,
     }) => {
-      // Inspector: groups are listed but can't be picked.
-      await selectNode(page, 'Cache');
+      // Inspector: groups are listed but can't be picked. Cache is selected from the keyboard:
+      // fourth in reading order after VPC, Web and Orders DB.
+      await focusCanvas(page);
+      for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+      await expect(canvasNode(page, 'Cache')).toBeFocused();
+      await page.keyboard.press('Space');
       await page.locator('.inspector').getByRole('button', { name: 'Connect to…' }).click();
       const dialog = page.getByRole('dialog', { name: 'Connect Cache to…' });
       await expect(dialog).toBeVisible();
