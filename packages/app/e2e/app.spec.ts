@@ -3047,7 +3047,9 @@ test.describe('empty canvas and templates', () => {
     await menuAction(page, 'File', /^New$/);
     await expect(card(page)).toBeVisible();
     await expect(card(page)).toContainText('This diagram is empty');
-    await expect(card(page)).toContainText('Drag an icon from the palette or press Ctrl+K');
+    await expect(card(page)).toContainText(
+      `Drag an icon from the palette or press ${process.platform === 'darwin' ? '⌘K' : 'Ctrl+K'}`,
+    );
     const buttons = card(page).getByRole('button');
     await expect(buttons).toHaveText([
       'Start from a template',
