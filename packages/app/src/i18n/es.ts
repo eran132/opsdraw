@@ -10,6 +10,8 @@ const es: Messages = {
     importIac: 'Importar infraestructura…',
     exportSvg: 'Exportar SVG',
     exportPng: 'Exportar PNG',
+    exportIsoSvg: 'SVG isométrico',
+    exportIsoPng: 'PNG isométrico',
     layoutRight: 'Diseño automático →',
     layoutDown: 'Diseño automático ↓',
     iconPacks: 'Paquetes de iconos…',
@@ -136,6 +138,14 @@ const es: Messages = {
     githubIcons:
       'GitHub y GitLab solo dibujan los iconos integrados (cloud, database, disk, internet, server); allí los demás iconos aparecen como marcadores de posición. Para compartir el dibujo tal como lo ves, sube un SVG exportado junto a este archivo.',
     useBuiltins: 'Usar iconos integrados cuando sea posible',
+    asGitHub: 'Como lo muestra GitHub',
+    asGitHubHint:
+      'Dibuja esta vista previa con Mermaid estándar, como GitHub y GitLab: solo los cinco iconos integrados, sin paquetes de iconos',
+    asGitHubReplaced_one:
+      'GitHub no puede dibujar {{count}} icono de este diagrama; aparece como un signo de interrogación.',
+    asGitHubReplaced_other:
+      'GitHub no puede dibujar {{count}} iconos de este diagrama; aparecen como signos de interrogación.',
+    asGitHubAllDrawn: 'GitHub dibuja todos los iconos de este diagrama.',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {

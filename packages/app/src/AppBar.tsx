@@ -18,6 +18,9 @@ import { HELP_LINKS } from './Dialogs';
 
 export const THEME_ICONS = { light: 'sun', dark: 'moon', system: 'monitor' } as const;
 
+/** What an export writes: the 2D view or the isometric one, as SVG or PNG. */
+export type ExportKind = 'svg' | 'png' | 'iso-svg' | 'iso-png';
+
 interface Props {
   wheelZoom: boolean;
   onWheelZoom(zoom: boolean): void;
@@ -31,7 +34,7 @@ interface Props {
   /** "Save", or "Download .mmd" when saving can only download a copy. */
   saveLabel: string;
   onImportIac(): void;
-  onExport(kind: 'svg' | 'png'): void;
+  onExport(kind: ExportKind): void;
   onLayout(direction: LayoutDirection): void;
   onIconPacks(): void;
   onCommands(): void;
@@ -103,6 +106,18 @@ export function AppBar(p: Props) {
               label: t('toolbar.exportPng'),
               icon: 'file-image',
               onSelect: () => p.onExport('png'),
+            },
+            {
+              id: 'iso-svg',
+              label: t('toolbar.exportIsoSvg'),
+              icon: 'file-code',
+              onSelect: () => p.onExport('iso-svg'),
+            },
+            {
+              id: 'iso-png',
+              label: t('toolbar.exportIsoPng'),
+              icon: 'file-image',
+              onSelect: () => p.onExport('iso-png'),
             },
             { type: 'separator', id: 'sep' },
             {

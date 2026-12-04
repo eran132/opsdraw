@@ -242,6 +242,52 @@ test.describe('mermaid compatibility', () => {
     await page.getByRole('tab', { name: 'Mermaid preview' }).click();
     await expect(page.getByTestId('preview-svg').locator('> svg')).toContainText('Jobs queue');
   });
+
+  test('"As GitHub renders it" drops icon packs, and the setting survives a reload', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await setEditorText(
+      page,
+      `architecture-beta
+  service queue(lucide:list-ordered)[Jobs queue]
+  service db(database)[Orders DB]
+  queue:R --> L:db
+`,
+    );
+    await page.getByRole('tab', { name: 'Mermaid preview' }).click();
+    const svg = page.getByTestId('preview-svg').locator('> svg');
+    // Mermaid draws icons it can't find as a "?" tile, which is what GitHub shows for pack icons.
+    const placeholders = svg.locator('tspan').filter({ hasText: /^\?$/ });
+    const toggle = page.getByRole('button', { name: 'As GitHub renders it' });
+
+    await expect(svg).toContainText('Jobs queue');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(placeholders).toHaveCount(0);
+    await expect(page.getByTestId('github-preview-note')).toHaveCount(0);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(placeholders).toHaveCount(1);
+    await expect(svg).toContainText('Orders DB');
+    await expect(page.getByTestId('github-preview-note')).toHaveText(
+      "GitHub can't draw 1 icon in this diagram; it shows as a question mark.",
+    );
+
+    // The setting is kept. After a reload the sample is back: six of its icons come from Lucide.
+    await page.reload();
+    await page.getByRole('tab', { name: 'Mermaid preview' }).click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(svg).toContainText('Load balancer');
+    await expect(placeholders).toHaveCount(6);
+    await expect(page.getByTestId('github-preview-note')).toContainText("can't draw 6 icons");
+
+    // Keyboard: Space turns it off again.
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(placeholders).toHaveCount(0);
+  });
 });
 
 test.describe('export', () => {
@@ -307,6 +353,55 @@ test.describe('export', () => {
       await expect(page.locator('.react-flow__node')).toHaveCount(9);
       await expect(page.locator('.file-name')).toContainText('diagram.mmd');
       // The editor updates one render after the canvas, so poll.
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n'),
+          ),
+        )
+        .toBe(original);
+    }
+  });
+
+  test('isometric SVG and PNG exports embed the source and reopen as the same diagram', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    const original = await page.evaluate(() =>
+      [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n'),
+    );
+
+    const svg = await readDownload(page, 'Isometric SVG');
+    expect(svg.name).toBe('untitled-iso.svg');
+    const svgText = svg.bytes.toString('utf8');
+    expect(svgText).toMatch(/^<svg/);
+    expect(svgText).toContain('<metadata id="opsdraw-source"');
+    expect(svgText).toContain('%% @pos api');
+    expect(svgText).toContain('class="block"');
+    expect(svgText).toContain('>Load balancer</text>');
+    const parseError = await page.evaluate(
+      (t) =>
+        new DOMParser().parseFromString(t, 'image/svg+xml').querySelector('parsererror')
+          ?.textContent ?? null,
+      svgText,
+    );
+    expect(parseError).toBeNull();
+
+    const png = await readDownload(page, 'Isometric PNG');
+    expect(png.name).toBe('untitled-iso.png');
+    expect(png.bytes.includes(Buffer.from('opsdraw-source'))).toBe(true);
+
+    for (const f of [
+      { name: 'iso.svg', mimeType: 'image/svg+xml', buffer: svg.bytes },
+      { name: 'iso.png', mimeType: 'image/png', buffer: png.bytes },
+    ]) {
+      await setEditorText(page, 'architecture-beta\n');
+      page.once('dialog', (d) => void d.accept());
+      const chooser = page.waitForEvent('filechooser');
+      await menuAction(page, 'File', 'Open…');
+      await (await chooser).setFiles(f);
+      await expect(page.locator('.react-flow__node')).toHaveCount(9);
       await expect
         .poll(() =>
           page.evaluate(() =>

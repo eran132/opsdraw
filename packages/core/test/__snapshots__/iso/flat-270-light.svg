@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="552" height="344" viewBox="0 0 552 344" role="img" aria-labelledby="opsdraw-title opsdraw-desc">
+<title id="opsdraw-title">Flat</title>
+<desc id="opsdraw-desc">3 services, 0 groups, 3 connections</desc>
+<metadata id="opsdraw-source" data-format="mermaid">---
+title: Flat
+---
+architecture-beta
+
+  service web(server)[Web front end]
+  service api(lucide:cpu)[API]
+  service db(database)[מסד נתונים]
+
+  junction j
+
+  web:R --&gt; L:api
+  api:R -[SQL]-&gt; L:db
+  api:B -- T:j
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos web 0 0
+  %% @pos api 160 0
+  %% @pos db 320 0
+  %% @pos j 200 160
+  %% @style api color=#1d4ed8 fill=blue stroke=blue
+</metadata>
+<style>svg{--bg:#ffffff;--text:#1c2330;--muted:#667085;--node:#ffffff;--border:#c9ced6;--group-bg:rgba(37,99,235,0.05);--group-border:#93a8d6;--edge:#5b6472;--label-bg:#ffffff;}.bg{fill:var(--bg)}.node{fill:var(--node);stroke:var(--border)}.group{fill:var(--group-bg);stroke:var(--group-border);stroke-dasharray:6 4}.junction{fill:var(--muted)}.edge{fill:none;stroke:var(--edge);stroke-width:1.5}.arrow{fill:var(--edge)}.icon{color:var(--text)}.label,.group-label,.edge-label,.legend-label,.legend-title{fill:var(--text);font-family:system-ui,-apple-system,'Segoe UI','Noto Sans','Noto Sans Hebrew','Noto Sans Arabic',sans-serif}.label,.legend-label{font-size:11px}.group-label,.legend-title{font-size:12px;font-weight:600}.edge-label{font-size:10px}.edge-label-bg{fill:var(--label-bg)}.legend{fill:var(--bg);stroke:var(--border)}svg{--plate:#eef2f9;}.block{fill:var(--node);stroke:var(--border);stroke-linejoin:round}.plate{fill:var(--plate);stroke:var(--group-border);stroke-linejoin:round}.post{fill:var(--muted)}.shade-l{fill:#000;fill-opacity:.15}.shade-r{fill:#000;fill-opacity:.3}.iso-text{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}</style>
+<defs><marker id="opsdraw-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>
+<rect class="bg" width="100%" height="100%"/>
+<g transform="translate(200 48)">
+<path class="edge" d="M172 78 L188 70" marker-end="url(#opsdraw-arrow)"/>
+<path class="edge" d="M156 86 L172 78"/>
+<g data-id="db">
+<path class="block" d="M144 24 L232 68 L232 92 L144 48Z"/>
+<path class="shade-l" d="M144 24 L232 68 L232 92 L144 48Z"/>
+<path class="block" d="M232 68 L328 20 L328 44 L232 92Z"/>
+<path class="shade-r" d="M232 68 L328 20 L328 44 L232 92Z"/>
+<path class="block" d="M240 -24 L328 20 L232 68 L144 24Z"/>
+<g transform="matrix(1 0.5 -1 0.5 0 -24)"><g class="icon" transform="translate(144 -92) scale(1.6667)"><ellipse cx="12" cy="6" rx="9" ry="3"/></g></g>
+</g>
+<path class="edge" d="M140 94 L156 86"/>
+<path class="edge" d="M124 102 L140 94"/>
+<path class="edge" d="M120 148 L136 156"/>
+<path class="edge" d="M12 158 L28 150" marker-end="url(#opsdraw-arrow)"/>
+<path class="edge" d="M-4 166 L12 158"/>
+<path class="edge" d="M136 156 L156 166"/>
+<g data-id="api">
+<path class="block" d="M-16 104 L72 148 L72 172 L-16 128Z" style="stroke:#2563eb"/>
+<path d="M-16 104 L72 148 L72 172 L-16 128Z" style="fill:rgba(37,99,235,0.10)"/>
+<path class="shade-l" d="M-16 104 L72 148 L72 172 L-16 128Z"/>
+<path class="block" d="M72 148 L168 100 L168 124 L72 172Z" style="stroke:#2563eb"/>
+<path d="M72 148 L168 100 L168 124 L72 172Z" style="fill:rgba(37,99,235,0.10)"/>
+<path class="shade-r" d="M72 148 L168 100 L168 124 L72 172Z"/>
+<path class="block" d="M80 56 L168 100 L72 148 L-16 104Z" style="stroke:#2563eb"/>
+<path d="M80 56 L168 100 L72 148 L-16 104Z" style="fill:rgba(37,99,235,0.10)"/>
+<g transform="matrix(1 0.5 -1 0.5 0 -24)"><rect x="144" y="68" width="40" height="40" rx="4" fill="none" stroke="currentColor" stroke-dasharray="3 2" class="icon"/></g>
+</g>
+<path class="edge" d="M-20 174 L-4 166"/>
+<path class="edge" d="M156 166 L176 176"/>
+<path class="edge" d="M-36 182 L-20 174"/>
+<path class="edge" d="M176 176 L192 184"/>
+<g data-id="j">
+<path class="post" d="M192 176 L200 180 L200 192 L192 188Z"/>
+<path class="shade-l" d="M192 176 L200 180 L200 192 L192 188Z"/>
+<path class="post" d="M200 180 L208 176 L208 188 L200 192Z"/>
+<path class="shade-r" d="M200 180 L208 176 L208 188 L200 192Z"/>
+<path class="post" d="M200 172 L208 176 L200 180 L192 176Z"/>
+</g>
+<g data-id="web">
+<path class="block" d="M-176 184 L-88 228 L-88 252 L-176 208Z"/>
+<path class="shade-l" d="M-176 184 L-88 228 L-88 252 L-176 208Z"/>
+<path class="block" d="M-88 228 L8 180 L8 204 L-88 252Z"/>
+<path class="shade-r" d="M-88 228 L8 180 L8 204 L-88 252Z"/>
+<path class="block" d="M-80 136 L8 180 L-88 228 L-176 184Z"/>
+<g transform="matrix(1 0.5 -1 0.5 0 -24)"><g class="icon" transform="translate(144 228) scale(1.6667)"><path d="M2 2h20v20H2z" fill="currentColor"/></g></g>
+</g>
+<rect class="edge-label-bg" x="118" y="90" width="28" height="16" rx="3"/>
+<text x="132" y="101.5" class="edge-label" text-anchor="middle">SQL</text>
+<text x="-88" y="268" class="label iso-text" text-anchor="middle">Web front end</text>
+<text x="72" y="188" class="label iso-text" text-anchor="middle" style="fill:#1d4ed8">API</text>
+<text x="232" y="108" class="label iso-text" text-anchor="middle" direction="rtl" unicode-bidi="embed">מסד נתונים</text>
+</g></svg>

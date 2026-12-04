@@ -1,0 +1,19 @@
+---
+title: Flat
+---
+architecture-beta
+  service web(server)[Web front end]
+  service api(lucide:cpu)[API]
+  service db(database)[מסד נתונים]
+  junction j
+
+  web:R --> L:api
+  api:R -[SQL]-> L:db
+  api:B -- T:j
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos web 0 0
+  %% @pos api 160 0
+  %% @pos db 320 0
+  %% @pos j 200 160
+  %% @style api fill=blue stroke=blue color=#1d4ed8

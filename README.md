@@ -15,6 +15,11 @@ your machine.
   comments, which Mermaid ignores, so the file stays valid Mermaid everywhere. Auto-layout gives
   each edge its own node side, as Mermaid requires, adding a junction where a node has more than
   four connections; re-imports place only new nodes, next to what they connect to.
+- **See what GitHub will show.** The Mermaid preview tab runs the real Mermaid renderer; its
+  **As GitHub renders it** toggle drops icon packs, so icons GitHub and GitLab can't draw show as
+  the same question marks there. `opsdraw validate` warns about what stock Mermaid lays out badly:
+  two edges on one node side, and edges whose ends it would place more than one grid step apart
+  (it ignores `@pos`).
 - **Colors and legends.** Pick a color for a group or service in the inspector; it is stored as a
   `%% @style <id> fill=blue stroke=blue` comment (hex `#rgb`/`#rrggbb` or one of blue, green,
   orange, red, purple, gray, teal, yellow, which follow light/dark mode). Exports can add a legend
@@ -29,7 +34,9 @@ your machine.
 - **Exports that match the canvas.** SVG and PNG exports are drawn from your layout (not
   re-laid-out by Mermaid), use plain text that works in Inkscape, Confluence and other viewers,
   follow light/dark mode, and embed the diagram source, so an exported image can be reopened and
-  edited.
+  edited. **Export → Isometric SVG/PNG** (or `opsdraw export --iso`) draws the same layout in
+  2.5D, with groups as plates and services as blocks; `%% @z <id> <n>` lifts a node or group by
+  whole tiers.
 - **MCP server.** `opsdraw-mcp` lets Claude and other MCP clients create and edit diagrams and
   import infrastructure code. The app picks up those edits live in the file you have open.
 - **Icons without legal trouble.** A vendor-neutral icon set (Lucide) is built in. Official AWS,
@@ -169,6 +176,14 @@ No install needed; npm runs it on demand:
 
 ```bash
 npx opsdraw import infra --recursive -o docs/architecture.mmd
+```
+
+Export an SVG from the stored layout, flat or isometric (`--angle 0|90|180|270` picks the corner
+it is seen from):
+
+```bash
+npx opsdraw export docs/architecture.mmd -o docs/architecture.svg
+npx opsdraw export docs/architecture.mmd -o docs/architecture-iso.svg --iso --angle 90
 ```
 
 Or install it globally with `npm install -g opsdraw`. See [packages/cli/README.md](packages/cli/README.md).

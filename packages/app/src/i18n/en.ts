@@ -8,6 +8,8 @@ const en = {
     importIac: 'Import infrastructure…',
     exportSvg: 'Export SVG',
     exportPng: 'Export PNG',
+    exportIsoSvg: 'Isometric SVG',
+    exportIsoPng: 'Isometric PNG',
     layoutRight: 'Auto layout →',
     layoutDown: 'Auto layout ↓',
     iconPacks: 'Icon packs…',
@@ -136,6 +138,14 @@ const en = {
     githubIcons:
       'GitHub and GitLab draw only the built-in icons (cloud, database, disk, internet, server); other icons show as placeholders there. To share the picture as you see it, commit an exported SVG next to this file.',
     useBuiltins: 'Use built-in icons where possible',
+    asGitHub: 'As GitHub renders it',
+    asGitHubHint:
+      'Draw this preview with stock Mermaid, as GitHub and GitLab do: only the five built-in icons, no icon packs',
+    asGitHubReplaced_one:
+      "GitHub can't draw {{count}} icon in this diagram; it shows as a question mark.",
+    asGitHubReplaced_other:
+      "GitHub can't draw {{count}} icons in this diagram; they show as question marks.",
+    asGitHubAllDrawn: 'GitHub draws every icon in this diagram.',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {
