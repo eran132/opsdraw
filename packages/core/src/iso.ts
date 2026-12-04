@@ -39,6 +39,7 @@ import {
 export type IsoAngle = 0 | 90 | 180 | 270;
 export const ISO_ANGLES: readonly IsoAngle[] = [0, 90, 180, 270];
 
+/** `lineJumps` is ignored: in isometric, crossing edges are already apart in depth. */
 export interface IsoSvgOptions extends SvgOptions {
   /** View angle: the diagram is turned about its centre by this much first (default 0). */
   angle?: IsoAngle;
