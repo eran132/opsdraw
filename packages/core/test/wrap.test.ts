@@ -212,6 +212,26 @@ describe('wrapRows', () => {
     expect(new Set(nodes.map((n) => w.layout[n.id]!.x)).size).toBeGreaterThan(1);
   });
 
+  it('treats ids such as __proto__ as plain keys', () => {
+    // A node called __proto__ with no position yet: reading layout[id] must not find
+    // Object.prototype, and nothing may be written through it.
+    const i = input();
+    const id = '__proto__';
+    const { n5: _, ...layout } = i.layout;
+    const renamed = {
+      ...i,
+      nodes: nodes.map((n) => (n.id === 'n5' ? { ...n, id } : n)),
+      edges: i.edges.map((e) => (e.to === 'n5' ? { ...e, to: id } : e)),
+      layout,
+      rects: new Map([...i.rects].map(([k, v]) => [k === 'n5' ? id : k, v])),
+    };
+    const w = wrapRows(renamed, 'RIGHT', 1);
+    expect(w.rows).toBeGreaterThan(1);
+    expect(Object.getPrototypeOf(w.layout)).toBe(Object.prototype);
+    expect(Object.hasOwn(w.layout, id)).toBe(false);
+    expect(Object.keys(w.layout).sort()).toEqual(['n0', 'n1', 'n2', 'n3', 'n4']);
+  });
+
   it('goes round rows it skips, along the margin', () => {
     // A long edge from the first block to the last one, which lands two rows further down.
     const i = input();

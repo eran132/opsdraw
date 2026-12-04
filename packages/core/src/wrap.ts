@@ -198,14 +198,16 @@ export function wrapRows(
     const q = { x: Math.round(p.x), y: Math.round(p.y) };
     return down ? flipPoint(q) : q;
   };
-  const layout: Record<string, NodeLayout> = { ...input.layout };
+  // A Map, not an object: ids come from the file, and `__proto__` is a valid one.
+  const moves = new Map<string, NodeLayout>(Object.entries(input.layout));
   for (const b of blocks) {
     const k = rowOf(b.id)!;
-    const l = input.layout[b.id];
+    const l = moves.get(b.id);
     if (!l) continue;
     const d = down ? flipPoint(offsets[k]!) : offsets[k]!;
-    layout[b.id] = { ...l, x: Math.round(l.x + d.x), y: Math.round(l.y + d.y) };
+    moves.set(b.id, { ...l, x: Math.round(l.x + d.x), y: Math.round(l.y + d.y) });
   }
+  const layout: Record<string, NodeLayout> = Object.fromEntries(moves);
 
   const routes = input.routes.map((route, i) => {
     const e = input.edges[i];
