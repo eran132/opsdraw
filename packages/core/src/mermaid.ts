@@ -283,3 +283,94 @@ export function sidesFor(
   }
   return dy >= 0 ? { fromSide: 'B', toSide: 'T' } : { fromSide: 'T', toSide: 'B' };
 }
+
+/** An item of the diagram as the text lists it: a node by id, a connection by its place. */
+export type SourceItem = { type: 'node'; id: string } | { type: 'edge'; index: number };
+
+/** Where an item is written: its statement line and its `@pos`/`@style`/`@route` lines (1-based). */
+export interface SourceLines {
+  line: number;
+  directives: number[];
+}
+
+export interface SourceMap {
+  nodes: Map<string, SourceLines>;
+  /** By connection index, which is the order `parseArchitecture` returns them in. */
+  edges: SourceLines[];
+  /** The item each statement or directive line belongs to. */
+  at: Map<number, SourceItem>;
+}
+
+/**
+ * Maps the text of an architecture diagram to the lines of its items, with the same rules as
+ * `parseArchitecture`: the first declaration of an id wins, connections are numbered in text order
+ * (also those whose ends are unknown), and a `@route` belongs to the first connection with the
+ * same ends that has no route yet. Directives for ids that are not declared belong to nothing.
+ */
+export function mapSourceLines(source: string): SourceMap {
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  const nodes = new Map<string, SourceLines>();
+  const edges: (SourceLines & { from: string; to: string })[] = [];
+  const nodeDirectives: { id: string; line: number }[] = [];
+  const routes: { from: string; to: string; line: number }[] = [];
+  let i = 0;
+  if (lines[0]?.trim() === '---') {
+    const end = lines.findIndex((l, idx) => idx > 0 && l.trim() === '---');
+    if (end !== -1) i = end + 1;
+  }
+  let sawHeader = false;
+  let m: RegExpExecArray | null;
+  for (; i < lines.length; i++) {
+    const lineNo = i + 1;
+    const line = lines[i]!.trim();
+    if (!line) continue;
+    if (line.startsWith('%%')) {
+      // Cheap tests first: big files are mapped again after every parse.
+      const word = /^%%\s*@(pos|style|route)\b/.exec(line)?.[1];
+      if (word === 'route') {
+        if ((m = ROUTE_RE.exec(line))) routes.push({ from: m[1]!, to: m[2]!, line: lineNo });
+      } else if (word && (m = (word === 'pos' ? POS_RE : STYLE_RE).exec(line))) {
+        nodeDirectives.push({ id: m[1]!, line: lineNo });
+      }
+      continue;
+    }
+    if (!sawHeader) {
+      if (!/^architecture(-beta)?$/.test(line)) break;
+      sawHeader = true;
+      continue;
+    }
+    const kind = /^(group|service|junction)\s/.exec(line)?.[1];
+    if (kind) {
+      const id = kind === 'junction' ? JUNCTION_RE.exec(line)?.[1] : DECL_RE.exec(line)?.[2];
+      if (id && !nodes.has(id)) nodes.set(id, { line: lineNo, directives: [] });
+    } else if ((m = EDGE_RE.exec(line))) {
+      edges.push({ from: m[1]!, to: m[8]!, line: lineNo, directives: [] });
+    }
+  }
+
+  const at = new Map<number, SourceItem>();
+  for (const [id, l] of nodes) at.set(l.line, { type: 'node', id });
+  edges.forEach((e, index) => at.set(e.line, { type: 'edge', index }));
+  for (const d of nodeDirectives) {
+    const node = nodes.get(d.id);
+    if (!node) continue;
+    node.directives.push(d.line);
+    at.set(d.line, { type: 'node', id: d.id });
+  }
+  // Connections by their ends, in text order, for routes to take in turn.
+  const byEnds = new Map<string, number[]>();
+  edges.forEach((e, index) => {
+    const key = `${e.from} ${e.to}`;
+    const list = byEnds.get(key);
+    if (list) list.push(index);
+    else byEnds.set(key, [index]);
+  });
+  for (const r of routes) {
+    if (!nodes.has(r.from) || !nodes.has(r.to)) continue;
+    const index = byEnds.get(`${r.from} ${r.to}`)?.shift();
+    if (index === undefined) continue;
+    edges[index]!.directives.push(r.line);
+    at.set(r.line, { type: 'edge', index });
+  }
+  return { nodes, edges: edges.map(({ line, directives }) => ({ line, directives })), at };
+}
