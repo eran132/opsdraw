@@ -1,0 +1,27 @@
+---
+title: Nested groups
+---
+architecture-beta
+  group cloud(cloud)[Cloud]
+  group vpc(lucide:network)[VPC] in cloud
+  group private[Private] in vpc
+
+  service lb(lucide:split)[Load balancer] in vpc
+  service app(server)[App] in private
+  service db(database)[DB] in private
+  service users(internet)[Users]
+
+  users:R -[HTTPS]-> L:lb
+  lb:R --> L:app
+  app:B --> T:db
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos cloud 200 0 560 400
+  %% @pos vpc 24 48 512 328
+  %% @pos private 168 48 320 256
+  %% @pos lb 24 64
+  %% @pos app 24 48
+  %% @pos db 24 160
+  %% @pos users 0 120
+  %% @style private fill=green stroke=green
+  %% @route lb app 448,272 448,280

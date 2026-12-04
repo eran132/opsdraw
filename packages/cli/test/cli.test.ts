@@ -262,6 +262,46 @@ describe('opsdraw export', () => {
     expect(png.stderr).toMatch(/PNG export is not supported/);
     expect(cli('export', 'none.mmd', '-o', 'x.svg').code).toBe(2);
   });
+
+  it('draws an isometric view with --iso, at any of the four angles', () => {
+    write(
+      'iso.mmd',
+      `architecture-beta
+  group vpc(cloud)[My VPC]
+  service web(server)[Web] in vpc
+  service db(database)[Orders]
+  web:R --> L:db
+  %% @pos vpc 0 0 200 200
+  %% @pos web 24 40
+  %% @pos db 300 40
+  %% @z db 1
+`,
+    );
+    const r = cli('export', 'iso.mmd', '-o', 'iso.svg', '--iso');
+    expect(r.code, r.stderr).toBe(0);
+    const svg = read('iso.svg');
+    expect(svg).toContain('class="plate"');
+    expect(svg).toContain('class="block"');
+    expect(svg).toContain('>Orders</text>');
+    expect(svg).toContain('%% @z db 1');
+    expect(cli('export', 'iso.mmd', '-o', 'iso90.svg', '--iso', '--angle', '90').code).toBe(0);
+    const turned = read('iso90.svg');
+    expect(turned).not.toBe(svg);
+    expect(turned).toContain('class="plate"');
+    // The flat export is unchanged by --iso existing.
+    expect(cli('export', 'iso.mmd', '-o', 'flat.svg').code).toBe(0);
+    expect(read('flat.svg')).not.toContain('class="block"');
+  });
+
+  it('rejects a bad --angle, and --angle without --iso, as usage errors', () => {
+    const bad = cli('export', 'iso.mmd', '-o', 'x.svg', '--iso', '--angle', '45');
+    expect(bad.code).toBe(2);
+    expect(bad.stderr).toMatch(/--angle must be one of: 0, 90, 180, 270/);
+    const alone = cli('export', 'iso.mmd', '-o', 'x.svg', '--angle', '90');
+    expect(alone.code).toBe(2);
+    expect(alone.stderr).toMatch(/--angle needs --iso/);
+    expect(cli('export', '--help').stdout).toMatch(/--iso/);
+  });
 });
 
 describe('opsdraw validate', () => {
@@ -309,5 +349,25 @@ describe('opsdraw validate', () => {
     const info = cli('validate', '--strict', 'info.mmd');
     expect(info.code).toBe(0);
     expect(info.stderr).toMatch(/info \[empty-group\]/);
+  });
+
+  it('warns about edges that break the grid GitHub lays out', () => {
+    write(
+      'grid.mmd',
+      [
+        'architecture-beta',
+        '  service a(server)[A]',
+        '  service b(server)[B]',
+        '  service c(server)[C]',
+        '  a:R --> L:b',
+        '  b:R --> L:c',
+        '  c:B --> T:a',
+        '',
+      ].join('\n'),
+    );
+    const r = cli('validate', 'grid.mmd');
+    expect(r.code).toBe(0);
+    expect(r.stderr).toMatch(/^grid\.mmd:4: warning \[multi-hop-edge\] c:B -> T:a spans 2/m);
+    expect(cli('validate', '--strict', 'grid.mmd').code).toBe(1);
   });
 });

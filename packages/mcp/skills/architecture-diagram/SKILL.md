@@ -96,6 +96,9 @@ decoration: one scheme per diagram, such as red = internet-facing, gray = manage
 
 - `port-conflict` (two edges on one node side): run `auto_layout`, or set distinct
   `fromSide`/`toSide` when reconnecting.
+- `multi-hop-edge` (GitHub's Mermaid would place the two ends more than one grid step apart):
+  route the edge through an `add_junction`, or reconnect with sides that make the two nodes
+  neighbours.
 - unknown icon: use a suggested ref or `list_icons`.
 - empty group: add its services or `remove` it.
 - unconnected service: `connect` it or `remove` it; an island is usually a mistake.

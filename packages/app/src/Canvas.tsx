@@ -153,7 +153,12 @@ interface Props {
   menuActions?: CanvasMenuActions;
   /** Set to a function that pans to an item when it is out of view (for the editor, D22). */
   ensureVisibleRef?: React.RefObject<((s: Selection) => void) | null>;
+  /** Set by the canvas: centres a node or connection in the view (Find, Go to). */
+  revealRef?: React.RefObject<((target: RevealTarget) => void) | null>;
 }
+
+/** What Find and Go to bring into view. */
+export type RevealTarget = { type: 'node'; id: string } | { type: 'edge'; index: number };
 
 function depthOf(d: Diagram, n: ArchNode, byId?: Map<string, ArchNode>): number {
   const find = (id: string) => byId?.get(id) ?? d.nodes.find((x) => x.id === id);
@@ -228,6 +233,7 @@ export function Canvas({
   active = true,
   menuActions,
   ensureVisibleRef,
+  revealRef,
 }: Props) {
   // Lets the e2e suite check the error boundary around the stage.
   if ((window as { opsdrawCrashCanvas?: boolean }).opsdrawCrashCanvas)
@@ -576,6 +582,46 @@ export function Canvas({
     userMoved.current = false;
     fit();
   }, [fit]);
+
+  /**
+   * Centres a node or connection (a connection on the middle between its ends). The zoom stays
+   * unless it is below MIN_FIT_ZOOM, where labels get hard to read. Counts as the user moving the
+   * view (D20), so a later re-fit does not take it away again.
+   */
+  const reveal = useCallback(
+    (target: RevealTarget) => {
+      const centre = (id: string) => {
+        const r = rectOf(id);
+        // A node not drawn yet (large diagrams draw only what is in view) has no size.
+        return r && { x: r.x + (r.w || SERVICE_SIZE.w) / 2, y: r.y + (r.h || SERVICE_SIZE.h) / 2 };
+      };
+      let at: { x: number; y: number } | null = null;
+      if (target.type === 'node') at = centre(target.id);
+      else {
+        const e = diagramRef.current.edges[target.index];
+        const a = e && centre(e.from);
+        const b = e && centre(e.to);
+        if (a && b) at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      }
+      if (!at) return;
+      fitting.current = false;
+      userMoved.current = true;
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      void rf.setCenter(at.x, at.y, {
+        zoom: Math.max(rf.getZoom(), MIN_FIT_ZOOM),
+        duration: still ? 0 : 200,
+      });
+    },
+    [rectOf, rf],
+  );
+
+  useEffect(() => {
+    if (!revealRef) return;
+    revealRef.current = reveal;
+    return () => {
+      revealRef.current = null;
+    };
+  }, [reveal, revealRef]);
 
   /** Shift+1 fits the diagram, Shift+2 the selection, Shift+0 zooms to 100%. */
   const viewKey = useCallback(

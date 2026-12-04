@@ -1,5 +1,5 @@
 import type { ArchEdge, ArchNode, Diagram, NodeLayout, NodeStyle } from './model';
-import { emptyDiagram } from './model';
+import { clampTier, emptyDiagram } from './model';
 import { parseArchitecture, serializeArchitecture } from './mermaid';
 import { STYLE_KEYS, sanitizeStyle } from './style';
 
@@ -10,7 +10,7 @@ import { STYLE_KEYS, sanitizeStyle } from './style';
  * the same field changed differently on both sides is a conflict (ours is kept). Layout never
  * conflicts: each node keeps the position (and, separately, the size) of the side that moved it,
  * and ours wins when both moved it. Edge sides and routes count as layout, and so do node
- * styles (`%% @style`), merged per color key.
+ * styles (`%% @style`), merged per color key, and isometric tiers (`%% @z`), merged per node.
  *
  * `%% @<word> <id...> ...` lines the model does not understand (layout extensions written by
  * newer versions) are merged as opaque lines keyed by the word and the ids that follow it.
@@ -37,7 +37,7 @@ export interface Merge3Result {
 
 type Side = 'ours' | 'theirs';
 
-const KNOWN_DIAGRAM_KEYS = new Set(['title', 'nodes', 'edges', 'layout', 'comments']);
+const KNOWN_DIAGRAM_KEYS = new Set(['title', 'nodes', 'edges', 'layout', 'comments', 'tiers']);
 /** Edge fields that are presentation, not structure: never a conflict. */
 const EDGE_LAYOUT_FIELDS = new Set(['fromSide', 'toSide', 'route']);
 /** Node fields that are presentation: `%% @style` colors. */
@@ -380,6 +380,16 @@ export function merge3(base: string, ours: string, theirs: string): Merge3Result
     if (l) layout[id] = { ...l };
   }
 
+  // Tiers merge like positions: the side that changed a node's tier wins, ours if both did.
+  const tiers: Record<string, number> = {};
+  for (const id of nodes.merged.keys()) {
+    const bz = clampTier(b!.tiers?.[id]);
+    const oz = oN.has(id) ? clampTier(o!.tiers?.[id]) : bz;
+    const tz = tN.has(id) ? clampTier(t!.tiers?.[id]) : bz;
+    const z = pick(bz, oz, tz).value;
+    if (z) tiers[id] = z;
+  }
+
   const title = pick(b!.title, o!.title, t!.title);
   if (title.conflict) {
     conflicts.push({
@@ -400,6 +410,7 @@ export function merge3(base: string, ours: string, theirs: string): Merge3Result
     comments: mergeComments(b!.comments, o!.comments, t!.comments),
   };
   if (title.value !== undefined) diagram.title = title.value;
+  if (Object.keys(tiers).length) diagram.tiers = tiers;
   mergeExtraFields(b!, o!, t!, diagram);
 
   let text = serializeArchitecture(diagram);
@@ -414,7 +425,7 @@ function appendUnknownAtLines(
   diagrams: Diagram[],
   sources: string[],
 ): string {
-  const understood = new Set(['pos', 'layout', ...atWords(text)]);
+  const understood = new Set(['pos', 'z', 'layout', ...atWords(text)]);
   for (const d of diagrams) for (const w of atWords(serializeArchitecture(d))) understood.add(w);
   const [bl, ol, tl] = sources.map((s) => {
     const all = atLines(s);

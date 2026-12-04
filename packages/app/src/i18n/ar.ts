@@ -10,6 +10,8 @@ const ar: Messages = {
     importIac: 'استيراد البنية التحتية…',
     exportSvg: 'تصدير SVG',
     exportPng: 'تصدير PNG',
+    exportIsoSvg: 'SVG متساوي القياس',
+    exportIsoPng: 'PNG متساوي القياس',
     layoutRight: 'تخطيط تلقائي →',
     layoutDown: 'تخطيط تلقائي ↓',
     iconPacks: 'حزم الأيقونات…',
@@ -134,6 +136,13 @@ const ar: Messages = {
     githubIcons:
       'لا يعرض GitHub وGitLab إلا الأيقونات المضمّنة (cloud وdatabase وdisk وinternet وserver)، وتظهر الأيقونات الأخرى هناك كعناصر نائبة. لمشاركة الرسم كما تراه، أضف ملف SVG مُصدَّرًا بجانب هذا الملف.',
     useBuiltins: 'استخدام الأيقونات المضمّنة حيثما أمكن',
+    asGitHub: 'كما يعرضه GitHub',
+    asGitHubHint:
+      'ارسم هذه المعاينة بـ Mermaid القياسي كما يفعل GitHub وGitLab: الأيقونات المدمجة الخمس فقط، دون حزم أيقونات',
+    asGitHubReplaced_one: 'لا يستطيع GitHub رسم أيقونة واحدة في هذا المخطط؛ تظهر كعلامة استفهام.',
+    asGitHubReplaced_other:
+      'لا يستطيع GitHub رسم {{count}} أيقونات في هذا المخطط؛ تظهر كعلامات استفهام.',
+    asGitHubAllDrawn: 'يرسم GitHub كل الأيقونات في هذا المخطط.',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {
@@ -206,6 +215,20 @@ const ar: Messages = {
     legendOff: 'إزالة وسيلة الإيضاح من التصدير',
     toggleTheme: 'تبديل الوضع الداكن',
     showView: 'عرض {{name}}',
+    groupGoTo: 'انتقال إلى',
+  },
+  find: {
+    label: 'البحث في المخطط',
+    menu: 'بحث…',
+    placeholder: 'ابحث عن العقد والاتصالات',
+    count_one: 'تطابق واحد',
+    count_other: '{{count}} تطابقات',
+    none: 'لا توجد تطابقات',
+    position: '{{n}} من {{total}}',
+    previous: 'التطابق السابق',
+    next: 'التطابق التالي',
+    close: 'إغلاق',
+    edgeHit: '{{label}} ({{from}} ← {{to}})',
   },
   panes: {
     wheelPan: 'عجلة التمرير: تحريك',

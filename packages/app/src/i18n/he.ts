@@ -10,6 +10,8 @@ const he: Messages = {
     importIac: 'ייבוא תשתית…',
     exportSvg: 'ייצוא SVG',
     exportPng: 'ייצוא PNG',
+    exportIsoSvg: 'SVG איזומטרי',
+    exportIsoPng: 'PNG איזומטרי',
     layoutRight: 'פריסה אוטומטית →',
     layoutDown: 'פריסה אוטומטית ↓',
     iconPacks: 'חבילות אייקונים…',
@@ -135,6 +137,13 @@ const he: Messages = {
     githubIcons:
       'GitHub ו־GitLab מציגים רק את האייקונים המובנים (cloud, database, disk, internet, server); אייקונים אחרים יופיעו שם כמצייני מקום. כדי לשתף את התמונה כפי שאתם רואים אותה, הוסיפו לריפו קובץ SVG מיוצא לצד הקובץ הזה.',
     useBuiltins: 'שימוש באייקונים מובנים כשאפשר',
+    asGitHub: 'כפי ש־GitHub מציג',
+    asGitHubHint:
+      'ציור התצוגה המקדימה עם Mermaid רגיל, כמו ב־GitHub וב־GitLab: רק חמשת האייקונים המובנים, בלי חבילות אייקונים',
+    asGitHubReplaced_one: 'GitHub לא יכול לצייר אייקון אחד בתרשים הזה; הוא מוצג כסימן שאלה.',
+    asGitHubReplaced_other:
+      'GitHub לא יכול לצייר {{count}} אייקונים בתרשים הזה; הם מוצגים כסימני שאלה.',
+    asGitHubAllDrawn: 'GitHub מצייר את כל האייקונים בתרשים הזה.',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {
@@ -207,6 +216,20 @@ const he: Messages = {
     legendOff: 'הסרת המקרא מהייצוא',
     toggleTheme: 'מעבר בין מצב כהה לבהיר',
     showView: 'הצגת {{name}}',
+    groupGoTo: 'מעבר אל',
+  },
+  find: {
+    label: 'חיפוש בתרשים',
+    menu: 'חיפוש…',
+    placeholder: 'חיפוש רכיבים וחיבורים',
+    count_one: 'התאמה אחת',
+    count_other: '{{count}} התאמות',
+    none: 'אין התאמות',
+    position: '{{n}} מתוך {{total}}',
+    previous: 'ההתאמה הקודמת',
+    next: 'ההתאמה הבאה',
+    close: 'סגירה',
+    edgeHit: '{{label}} ({{from}} ← {{to}})',
   },
   panes: {
     wheelPan: 'גלגלת: הזזה',

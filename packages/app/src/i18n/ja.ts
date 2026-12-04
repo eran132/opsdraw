@@ -10,6 +10,8 @@ const ja: Messages = {
     importIac: 'インフラをインポート…',
     exportSvg: 'SVG をエクスポート',
     exportPng: 'PNG をエクスポート',
+    exportIsoSvg: '等角投影 SVG',
+    exportIsoPng: '等角投影 PNG',
     layoutRight: '自動レイアウト →',
     layoutDown: '自動レイアウト ↓',
     iconPacks: 'アイコンパック…',
@@ -135,6 +137,14 @@ const ja: Messages = {
     githubIcons:
       'GitHub と GitLab が表示できるのは組み込みアイコン（cloud、database、disk、internet、server）だけで、それ以外のアイコンはプレースホルダーになります。見たままの図を共有するには、エクスポートした SVG をこのファイルの隣にコミットしてください。',
     useBuiltins: '可能な限り組み込みアイコンを使う',
+    asGitHub: 'GitHub での表示',
+    asGitHubHint:
+      'GitHub や GitLab と同じ標準の Mermaid でプレビューを描画します（組み込みアイコン 5 種のみ、アイコンパックなし）',
+    asGitHubReplaced_one:
+      'この図の {{count}} 個のアイコンは GitHub では描画できず、疑問符で表示されます。',
+    asGitHubReplaced_other:
+      'この図の {{count}} 個のアイコンは GitHub では描画できず、疑問符で表示されます。',
+    asGitHubAllDrawn: 'この図のアイコンはすべて GitHub で描画されます。',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {
@@ -207,6 +217,20 @@ const ja: Messages = {
     legendOff: 'エクスポートから凡例を削除',
     toggleTheme: 'ダークモードを切り替え',
     showView: '{{name}} を表示',
+    groupGoTo: '移動',
+  },
+  find: {
+    label: 'ダイアグラム内を検索',
+    menu: '検索…',
+    placeholder: 'ノードと接続を検索',
+    count_one: '{{count}} 件',
+    count_other: '{{count}} 件',
+    none: '一致なし',
+    position: '{{n}} / {{total}}',
+    previous: '前の一致',
+    next: '次の一致',
+    close: '閉じる',
+    edgeHit: '{{label}}（{{from}} → {{to}}）',
   },
   panes: {
     wheelPan: 'ホイール：移動',
