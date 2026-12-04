@@ -8,6 +8,11 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
 
 ### Added
 
+- App: selection is linked between the code editor and the canvas. Selecting nodes or a
+  connection marks their statement lines with a bar and dims their `@pos`, `@style` and `@route`
+  lines, scrolling the editor only when the line is out of view and the editor is not in use;
+  putting the cursor on a statement or directive line selects its node or connection, panning
+  the canvas only when it is out of view.
 - App: a context menu on the canvas (right-click, Shift+F10 or the Menu key). Nodes and
   selections get Edit label, Change icon…, Color, Move to group, Duplicate, Delete and Reveal in
   code; connections get Edit label, Arrows, Reverse, Delete and Reveal in code; the empty canvas
