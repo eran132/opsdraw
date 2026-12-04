@@ -31,13 +31,16 @@ import {
 } from './Canvas';
 import { AboutDialog, ImportChoiceDialog, type ImportChoice } from './Dialogs';
 import { StatusBar, type Notice } from './StatusBar';
-import { Editor } from './Editor';
+import { Editor, selectLine } from './Editor';
 import { Inspector } from './Inspector';
 import { Palette, useIconTitle } from './Palette';
 import { storage } from './storage';
 import { Preview } from './Preview';
 import { StageBoundary } from './StageBoundary';
 import { resolveIcon, searchIcons } from './icons';
+import { nodeProblems, parseProblems, type Problem } from './problems';
+import { lintInBackground } from './lint';
+import { NodeProblemsContext } from './nodes';
 import { layoutDiagram } from './layout';
 import { PackDialog } from './PackDialog';
 import { LANGUAGES, chooseLanguage, isRtlLanguage } from './i18n';
@@ -96,6 +99,8 @@ export function App() {
   const [text, setTextState] = useState(SAMPLE);
   const [diagram, setDiagram] = useState<Diagram>(() => parseMermaid(SAMPLE).diagram);
   const [errors, setErrors] = useState<ParseError[]>([]);
+  /** The text `diagram` was parsed from, for the line numbers of its lint issues. */
+  const [diagramSource, setDiagramSource] = useState(SAMPLE);
   const [isFlowchart, setIsFlowchart] = useState(false);
   const [fileName, setFileName] = useState(t('file.untitled'));
   const [savedText, setSavedText] = useState(SAMPLE);
@@ -168,6 +173,7 @@ export function App() {
     setErrors(result.errors);
     if (result.kind !== 'architecture' || result.errors.length) return undefined;
     setDiagram(result.diagram);
+    setDiagramSource(next);
     return result.diagram;
   }, []);
 
@@ -200,6 +206,31 @@ export function App() {
 
   useEffect(() => () => clearTimeout(parseTimer.current), []);
 
+  // Problems (D27): the parse errors, or once the text parses, `opsdraw validate`'s lint issues.
+  // Lint follows the debounced parse and runs in a worker, so typing never waits for it.
+  const [lintIssues, setLintIssues] = useState<Problem[]>([]);
+  useEffect(() => {
+    if (errors.length || isFlowchart) return;
+    let current = true;
+    void lintInBackground(diagram, diagramSource).then((found) => {
+      if (current && found) setLintIssues(found);
+    });
+    return () => {
+      current = false;
+    };
+  }, [diagram, diagramSource, errors.length, isFlowchart]);
+  const problems = useMemo(
+    () => (isFlowchart ? [] : errors.length ? parseProblems(errors) : lintIssues),
+    [isFlowchart, errors, lintIssues],
+  );
+  // The badges keep their identity while their messages stay the same, so the nodes don't
+  // re-render on every parse.
+  const badges = useMemo(() => nodeProblems(problems), [problems]);
+  const badgesKey = JSON.stringify([...badges]);
+  const nodeBadges = useMemo(() => badges, [badgesKey]);
+  /** The canvas shows the last valid version while the text does not parse (D24). */
+  const stale = errors.length > 0 && !isFlowchart;
+
   /** Makes the diagram the document, as one undo step; returns its text. */
   const applyDiagram = useCallback((d: Diagram): string => {
     // The diagram's text replaces whatever was typed, so a pending parse is moot.
@@ -211,6 +242,7 @@ export function App() {
     setErrors([]);
     setIsFlowchart(false);
     const next = serializeArchitecture(d);
+    setDiagramSource(next);
     setTextState(next);
     textRef.current = next;
     return next;
@@ -676,6 +708,15 @@ export function App() {
     if (!isOpen(s.layout, id, s.narrow, s.autoInspector)) setPaneOpen(id, true);
   };
 
+  /** Shows the code editor and selects a line in it. */
+  const goToLine = (line: number) => {
+    showPane('editor');
+    // A panel that was hidden can take the focus once it is drawn.
+    requestAnimationFrame(() => {
+      if (editorView.current) selectLine(editorView.current, line);
+    });
+  };
+
   /** What the canvas context menu does outside the canvas. */
   const menuActions: CanvasMenuActions = {
     add: () => setCommandsOpen(true),
@@ -1019,7 +1060,7 @@ export function App() {
           editor={
             <Editor
               text={text}
-              errors={errors}
+              problems={problems}
               onChange={onType}
               onBlur={flushParse}
               isFlowchart={isFlowchart}
@@ -1036,27 +1077,41 @@ export function App() {
                 </span>
                 <span className="stage-bar-divider" />
                 <ViewTabs view={view} onView={setView} />
+                {stale && (
+                  <button
+                    type="button"
+                    className="sm stale-badge"
+                    onClick={() => goToLine(errors[0]!.line)}
+                  >
+                    <UiIcon name="circle-alert" size={14} />
+                    <span className="stale-badge-text">
+                      {t('problems.stale', { count: errors.length })}
+                    </span>
+                  </button>
+                )}
                 <span className="stage-bar-spacer" />
                 <span className="stage-bar-group tip-end">
                   <FocusToggle />
                   <PaneToggle id="inspector" />
                 </span>
               </div>
-              <div className="stage-body">
+              <div className="stage-body" data-stale={stale || undefined}>
                 <StageBoundary>
                   {/* The canvas stays mounted behind the preview, so switching keeps its view,
                       its selection and its React Flow state. */}
-                  <Canvas
-                    wheelZoom={wheelZoom}
-                    diagram={diagram}
-                    onChange={editDiagram}
-                    selection={selection}
-                    onSelect={setSelection}
-                    fitKey={fitKey}
-                    onLabelDraft={setLabelDraft}
-                    active={view === 'canvas'}
-                    menuActions={menuActions}
-                  />
+                  <NodeProblemsContext.Provider value={nodeBadges}>
+                    <Canvas
+                      wheelZoom={wheelZoom}
+                      diagram={diagram}
+                      onChange={editDiagram}
+                      selection={selection}
+                      onSelect={setSelection}
+                      fitKey={fitKey}
+                      onLabelDraft={setLabelDraft}
+                      active={view === 'canvas'}
+                      menuActions={menuActions}
+                    />
+                  </NodeProblemsContext.Provider>
                   {view === 'preview' && (
                     <Preview
                       text={text}

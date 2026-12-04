@@ -619,6 +619,108 @@ test.describe('GitHub compatibility', () => {
   });
 });
 
+test.describe('problems', () => {
+  const WARNED = `architecture-beta
+  service web(server)[Web]
+  service api(lucide:servr)[API]
+  service db(database)[Orders DB]
+  service cache(database)[Cache]
+  web:R --> L:api
+  api:R --> L:db
+  api:R --> L:cache
+`;
+
+  /** The text of the line the editor's cursor is on. */
+  const cursorLine = (page: Page) => page.locator('.cm-activeLine').innerText();
+
+  test('a lint warning shows in Problems, in the gutter and on the node', async ({ page }) => {
+    await page.goto('/');
+    await setEditorText(page, WARNED);
+    const problems = page.locator('.problems');
+    const unknown = problems.getByRole('button', { name: /Line 3 · "api" uses unknown icon/ });
+    await expect(unknown).toBeVisible();
+    await expect(unknown).toContainText('Warning:');
+    // Port conflicts are a GitHub (Mermaid compatibility) problem.
+    await expect(problems.getByRole('group', { name: 'GitHub' })).toContainText(
+      '2 edges use the right (R) side of "api"',
+    );
+    await expect(problems.locator('.count-badge')).toContainText('3');
+    await expect(page.locator('.cm-gutter-lint .cm-lint-marker-warning')).toHaveCount(1);
+    const badge = canvasNode(page, 'API').locator('.node-problem');
+    await expect(badge).toHaveAttribute('data-tooltip', /unknown icon "lucide:servr"/);
+    await expect(canvasNode(page, 'Web').locator('.node-problem')).toHaveCount(0);
+    // The badge leaves the node's size alone and a click on it still selects the node.
+    await badge.click();
+    await expect(canvasNode(page, 'API')).toHaveClass(/selected/);
+  });
+
+  test('clicking a problem selects its line, and the arrow keys move between rows', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await setEditorText(page, WARNED);
+    const row = page.locator('.problem-go').first();
+    await expect(row).toContainText('Line 3');
+    await row.click();
+    await expect(page.locator('.cm-content')).toBeFocused();
+    expect(await cursorLine(page)).toContain('service api(lucide:servr)[API]');
+    await page.locator('.problem-go').first().focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.problem-go').nth(1)).toBeFocused();
+  });
+
+  test('a quick fix changes the text and can be undone', async ({ page }) => {
+    await page.goto('/');
+    await setEditorText(page, WARNED);
+    await page.getByRole('button', { name: 'Use lucide:server' }).click();
+    await expect.poll(() => editorDoc(page)).toContain('service api(lucide:server)[API]');
+    await expect(page.locator('.problems')).not.toContainText('unknown icon');
+    await expect(canvasNode(page, 'API').locator('.node-problem')).toHaveAttribute(
+      'data-tooltip',
+      /right \(R\) side/,
+    );
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+Z');
+    await expect.poll(() => editorDoc(page)).toContain('service api(lucide:servr)[API]');
+    await expect(page.locator('.problems')).toContainText('unknown icon');
+  });
+
+  test('a parse error dims the canvas, which shows the last valid version', async ({ page }) => {
+    await page.goto('/');
+    await setEditorText(page, SIMPLE);
+    await expect(page.locator('.react-flow__node')).toHaveCount(3);
+    const stage = page.locator('.stage-body');
+    await expect(stage).not.toHaveAttribute('data-stale');
+    await page.keyboard.insertText('  oops this is wrong\n  service extra(server)[Extra]\n');
+    const badge = page.getByRole('button', { name: 'Showing the last valid version · 1 problem' });
+    await expect(badge).toBeVisible();
+    await expect(stage).toHaveAttribute('data-stale', 'true');
+    await expect(page.locator('.canvas')).toHaveCSS('opacity', '0.6');
+    await expect(page.locator('.problems')).toContainText('Error:');
+    await expect(page.locator('.cm-gutter-lint .cm-lint-marker-error')).toHaveCount(1);
+    await expect(page.locator('.react-flow__node')).toHaveCount(3);
+
+    await badge.click();
+    await expect(page.locator('.cm-content')).toBeFocused();
+    expect(await cursorLine(page)).toContain('oops this is wrong');
+    // Deleting the selected line fixes the text: the canvas catches up and is no longer dimmed.
+    await page.keyboard.press('Delete');
+    await expect(badge).toHaveCount(0);
+    await expect(stage).not.toHaveAttribute('data-stale');
+    await expect(page.locator('.canvas')).toHaveCSS('opacity', '1');
+    await expect(page.locator('.react-flow__node')).toHaveCount(4);
+  });
+
+  test('warnings do not block saving or exporting', async ({ page }) => {
+    await page.goto('/');
+    await setEditorText(page, WARNED);
+    await expect(page.locator('.problems')).toContainText('unknown icon');
+    const download = page.waitForEvent('download');
+    await menuAction(page, 'Export', 'Export SVG');
+    expect((await download).suggestedFilename()).toMatch(/\.svg$/);
+  });
+});
+
 test.describe('large diagrams', () => {
   test('a 500-service diagram renders and lays out without freezing the page', async ({ page }) => {
     test.setTimeout(180_000);
