@@ -63,7 +63,8 @@ fn on_run_event(app: &AppHandle, event: RunEvent) {
         return;
     }
     allow_files(app, &paths);
-    let mut launch = app.state::<Mutex<LaunchFiles>>().lock().unwrap();
+    let state = app.state::<Mutex<LaunchFiles>>();
+    let mut launch = state.lock().unwrap();
     if launch.handed_over {
         let paths: Vec<String> = paths
             .iter()

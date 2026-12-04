@@ -68,13 +68,28 @@ jobs:
         working-directory: packages/mcp
         run: ../../mcp-publisher validate
 
+      # Skipped when npm already has this version, so a failed registry step can be re-run.
       - name: Publish to npm
         if: ${{ github.event_name == 'push' || !inputs.dry_run }}
-        run: npm publish -w opsdraw-mcp --provenance --access public
+        shell: bash
+        run: |
+          pkg=$(node -p "require('./packages/mcp/package.json').version")
+          if npm view "opsdraw-mcp@$pkg" version >/dev/null 2>&1; then
+            echo "opsdraw-mcp@$pkg is already on npm"
+          else
+            npm publish -w opsdraw-mcp --provenance --access public
+          fi
 
+      # The registry checks npm for the version, which can take a minute to appear after publishing.
       - name: Publish to the MCP Registry
         if: ${{ github.event_name == 'push' || !inputs.dry_run }}
         working-directory: packages/mcp
+        shell: bash
         run: |
+          pkg=$(node -p "require('./package.json').version")
+          for i in $(seq 1 30); do
+            npm view "opsdraw-mcp@$pkg" version >/dev/null 2>&1 && break
+            echo "waiting for opsdraw-mcp@$pkg on npm ($i)"; sleep 10
+          done
           ../../mcp-publisher login github-oidc
           ../../mcp-publisher publish
