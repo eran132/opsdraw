@@ -1,8 +1,8 @@
-import { execSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   GENERIC_CATALOG,
   absoluteRects,
@@ -87,10 +87,6 @@ const ALLOWED = new Set([
   ...GENERIC_CATALOG.flatMap((c) => c.icons.map((i) => i.ref)),
   ...TIER_ICONS,
 ]);
-
-beforeAll(() => {
-  if (!existsSync(entry)) execSync('npm run build -w opsdraw', { cwd: repoRoot, stdio: 'inherit' });
-}, 120_000);
 
 describe('templates', () => {
   it('six of them ship', () => {
