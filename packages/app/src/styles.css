@@ -1370,6 +1370,32 @@ input[aria-invalid='true'] {
   flex-direction: column;
 }
 
+/* "As GitHub renders it" toggle, with a note on what GitHub can't draw while it is on. */
+.preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.preview-bar > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.preview-bar > button[aria-pressed='true'] {
+  color: var(--accent-text);
+}
+
+.preview-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
 .align-section h3 {
   margin: 0;
 }

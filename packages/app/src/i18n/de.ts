@@ -143,6 +143,14 @@ const de: Messages = {
     githubIcons:
       'GitHub und GitLab zeigen nur die eingebauten Symbole (cloud, database, disk, internet, server); andere Symbole erscheinen dort als Platzhalter. Um das Bild so zu teilen, wie du es siehst, committe eine exportierte SVG neben dieser Datei.',
     useBuiltins: 'Wo möglich eingebaute Symbole verwenden',
+    asGitHub: 'Wie GitHub es darstellt',
+    asGitHubHint:
+      'Vorschau mit Standard-Mermaid zeichnen, wie GitHub und GitLab: nur die fünf eingebauten Icons, keine Icon-Pakete',
+    asGitHubReplaced_one:
+      'GitHub kann {{count}} Icon dieses Diagramms nicht zeichnen; es erscheint als Fragezeichen.',
+    asGitHubReplaced_other:
+      'GitHub kann {{count}} Icons dieses Diagramms nicht zeichnen; sie erscheinen als Fragezeichen.',
+    asGitHubAllDrawn: 'GitHub zeichnet alle Icons dieses Diagramms.',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {

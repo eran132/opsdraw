@@ -242,6 +242,52 @@ test.describe('mermaid compatibility', () => {
     await page.getByRole('tab', { name: 'Mermaid preview' }).click();
     await expect(page.getByTestId('preview-svg').locator('> svg')).toContainText('Jobs queue');
   });
+
+  test('"As GitHub renders it" drops icon packs, and the setting survives a reload', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await setEditorText(
+      page,
+      `architecture-beta
+  service queue(lucide:list-ordered)[Jobs queue]
+  service db(database)[Orders DB]
+  queue:R --> L:db
+`,
+    );
+    await page.getByRole('tab', { name: 'Mermaid preview' }).click();
+    const svg = page.getByTestId('preview-svg').locator('> svg');
+    // Mermaid draws icons it can't find as a "?" tile, which is what GitHub shows for pack icons.
+    const placeholders = svg.locator('tspan').filter({ hasText: /^\?$/ });
+    const toggle = page.getByRole('button', { name: 'As GitHub renders it' });
+
+    await expect(svg).toContainText('Jobs queue');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(placeholders).toHaveCount(0);
+    await expect(page.getByTestId('github-preview-note')).toHaveCount(0);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(placeholders).toHaveCount(1);
+    await expect(svg).toContainText('Orders DB');
+    await expect(page.getByTestId('github-preview-note')).toHaveText(
+      "GitHub can't draw 1 icon in this diagram; it shows as a question mark.",
+    );
+
+    // The setting is kept. After a reload the sample is back: six of its icons come from Lucide.
+    await page.reload();
+    await page.getByRole('tab', { name: 'Mermaid preview' }).click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(svg).toContainText('Load balancer');
+    await expect(placeholders).toHaveCount(6);
+    await expect(page.getByTestId('github-preview-note')).toContainText("can't draw 6 icons");
+
+    // Keyboard: Space turns it off again.
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(placeholders).toHaveCount(0);
+  });
 });
 
 test.describe('export', () => {

@@ -95,14 +95,15 @@ Parses each file and prints problems as `file:line: message`. Exits 1 if any fil
 Files that parse are also linted. Issues go to stderr as `file: <severity> [code] message`
 (`file:line: ...` when the issue belongs to one node):
 
-| Code            | Severity | Meaning                                                                        |
-| --------------- | -------- | ------------------------------------------------------------------------------ |
-| `port-conflict` | warning  | More than one edge uses the same side of a node; Mermaid allows one per side.  |
-| `unknown-icon`  | warning  | A built-in or `lucide:` icon that doesn't exist, with up to three suggestions. |
-| `unknown-z`     | warning  | A `%% @z` line for a node that doesn't exist.                                  |
-| `github-icons`  | info     | Icons GitHub/GitLab can't draw (any `prefix:` icon); commit an exported SVG.   |
-| `empty-group`   | info     | A group with nothing inside.                                                   |
-| `isolated-node` | info     | A service with no edges, in a diagram that has at least three edges.           |
+| Code             | Severity | Meaning                                                                                     |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `port-conflict`  | warning  | More than one edge uses the same side of a node; Mermaid allows one per side.               |
+| `multi-hop-edge` | warning  | Edge spanning 2+ steps of the grid GitHub's Mermaid builds from edge sides; add a junction. |
+| `unknown-icon`   | warning  | A built-in or `lucide:` icon that doesn't exist, with up to three suggestions.              |
+| `unknown-z`      | warning  | A `%% @z` line for a node that doesn't exist.                                               |
+| `github-icons`   | info     | Icons GitHub/GitLab can't draw (any `prefix:` icon); commit an exported SVG.                |
+| `empty-group`    | info     | A group with nothing inside.                                                                |
+| `isolated-node`  | info     | A service with no edges, in a diagram that has at least three edges.                        |
 
 Lint issues don't change the exit code. With `--strict`, warnings exit 1 too; info issues never
 fail. Vendor icon prefixes (`aws:`, `azure:`, ...) are not checked.

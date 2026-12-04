@@ -137,6 +137,11 @@ const zh: Messages = {
     githubIcons:
       'GitHub 和 GitLab 只能显示内置图标（cloud、database、disk、internet、server），其他图标会显示为占位符。若要按你看到的样子分享图表，请将导出的 SVG 提交到此文件旁边。',
     useBuiltins: '尽可能使用内置图标',
+    asGitHub: '按 GitHub 的渲染效果',
+    asGitHubHint: '像 GitHub 和 GitLab 一样用标准 Mermaid 绘制预览：只有五个内置图标，不加载图标包',
+    asGitHubReplaced_one: '此图中有 {{count}} 个图标 GitHub 无法绘制，会显示为问号。',
+    asGitHubReplaced_other: '此图中有 {{count}} 个图标 GitHub 无法绘制，会显示为问号。',
+    asGitHubAllDrawn: 'GitHub 能绘制此图中的所有图标。',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {

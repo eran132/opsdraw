@@ -350,4 +350,24 @@ describe('opsdraw validate', () => {
     expect(info.code).toBe(0);
     expect(info.stderr).toMatch(/info \[empty-group\]/);
   });
+
+  it('warns about edges that break the grid GitHub lays out', () => {
+    write(
+      'grid.mmd',
+      [
+        'architecture-beta',
+        '  service a(server)[A]',
+        '  service b(server)[B]',
+        '  service c(server)[C]',
+        '  a:R --> L:b',
+        '  b:R --> L:c',
+        '  c:B --> T:a',
+        '',
+      ].join('\n'),
+    );
+    const r = cli('validate', 'grid.mmd');
+    expect(r.code).toBe(0);
+    expect(r.stderr).toMatch(/^grid\.mmd:4: warning \[multi-hop-edge\] c:B -> T:a spans 2/m);
+    expect(cli('validate', '--strict', 'grid.mmd').code).toBe(1);
+  });
 });

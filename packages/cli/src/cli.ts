@@ -118,6 +118,8 @@ Parses each diagram and prints problems as file:line: message. Diagrams that par
 linted, printed as file[:line]: <warning|info> [code] message:
 
   port-conflict   warning  more than one edge on the same side of a node (Mermaid allows one)
+  multi-hop-edge  warning  edge whose ends are 2+ steps apart on the grid GitHub's Mermaid derives
+                           from edge sides (it ignores @pos); add a junction or change sides
   unknown-z       warning  %% @z line for a node that doesn't exist
   unknown-icon    warning  built-in or lucide: icon that doesn't exist, with suggestions
   github-icons    info     icons GitHub/GitLab can't draw; export an SVG or use built-ins
