@@ -37,6 +37,8 @@ versioned separately on npm (`mcp-v*` tags publish the server).
 
 ### Fixed
 
+- App: groups on the canvas no longer sit inside React Flow's default group frame, which drew a
+  second border around them and a gray box behind them in dark mode.
 - Documentation described the desktop app and git merge driver as planned; they ship.
 - A flaky e2e test on macOS (shift-drag selection box starting on a node).
 

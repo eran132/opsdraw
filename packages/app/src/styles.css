@@ -1492,6 +1492,18 @@ input[aria-invalid='true'] {
   line-height: 1.25;
 }
 
+/* React Flow's own group frame (padding, border, a light tint) would sit around ours: in dark
+   mode it showed as a gray box behind every group. The group is drawn by .arch-group alone. */
+.react-flow__node-group,
+.react-flow__node-group.selectable.selected,
+.react-flow__node-group.selectable:focus,
+.react-flow__node-group.selectable:hover {
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
 .arch-group {
   width: 100%;
   height: 100%;
