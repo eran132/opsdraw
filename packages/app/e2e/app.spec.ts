@@ -2200,6 +2200,8 @@ test.describe('undo messages', () => {
   test('messages fade after 6 seconds, unless pointed at; the save state stays', async ({
     page,
   }) => {
+    // About 24 s of it is waiting for messages to fade, too close to the default 30 s limit.
+    test.slow();
     await page.goto('/');
     await setEditorText(page, PLACED);
     await selectNode(page, 'Alpha');
