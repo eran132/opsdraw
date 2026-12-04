@@ -8,6 +8,13 @@ versioned separately on npm (`mcp-v*` tags publish the server).
 
 ### Added
 
+- App: a **Problems** panel under the code editor lists parse errors, warnings and info from
+  the same checks as `opsdraw validate`, with a count badge, Diagram and GitHub groups, and a
+  one-click fix for unknown icons ("Use lucide:server", undoable in the editor). A row jumps to its
+  line; the editor marks the same lines in its gutter with a squiggle, and nodes with a warning get
+  an amber corner badge with the message as a tooltip. Lint runs in a Web Worker after each parse.
+- App: while the text has parse errors, the canvas keeps the last valid diagram at 60 % opacity
+  under a "Showing the last valid version · 1 problem" badge that jumps to the first error.
 - App: a context menu on the canvas (right-click, Shift+F10 or the Menu key). Nodes and
   selections get Edit label, Change icon…, Color, Move to group, Duplicate, Delete and Reveal in
   code; connections get Edit label, Arrows, Reverse, Delete and Reveal in code; the empty canvas

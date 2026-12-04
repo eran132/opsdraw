@@ -30,6 +30,11 @@ your machine.
   re-laid-out by Mermaid), use plain text that works in Inkscape, Confluence and other viewers,
   follow light/dark mode, and embed the diagram source, so an exported image can be reopened and
   edited.
+- **Problems where they are.** The app runs the same checks as `opsdraw validate`: parse errors,
+  unknown icons, two edges on one node side, and what GitHub's Mermaid can't draw. They are listed
+  under the editor (click a row to go to its line, or apply a fix such as "Use lucide:server"),
+  marked in the editor's gutter, and badged on the nodes. While the text doesn't parse, the canvas
+  keeps the last valid version, dimmed. Warnings never block saving or exporting.
 - **MCP server.** `opsdraw-mcp` lets Claude and other MCP clients create and edit diagrams and
   import infrastructure code. The app picks up those edits live in the file you have open.
 - **Icons without legal trouble.** A vendor-neutral icon set (Lucide) is built in. Official AWS,
