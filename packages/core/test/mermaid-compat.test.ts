@@ -1,3 +1,6 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parse } from '@mermaid-js/parser';
 import { describe, expect, it } from 'vitest';
 import {
@@ -161,6 +164,18 @@ spec:
       { path: 'compose.yml', content: 'services:\n  Redis:\n    image: redis:7\n' },
     ]);
     await expectMermaidAccepts(await autoLayout(diagram));
+  });
+});
+
+describe('the app templates render in stock Mermaid', () => {
+  const dir = fileURLToPath(new URL('../../app/src/templates/', import.meta.url));
+  const templates = readdirSync(dir).filter((f) => f.endsWith('.mmd'));
+
+  it('there are templates to check', () => expect(templates.length).toBeGreaterThan(0));
+
+  it.each(templates)('%s', async (file) => {
+    const text = readFileSync(path.join(dir, file), 'utf8');
+    expect(await mermaidAccepts(text)).toBeNull();
   });
 });
 
