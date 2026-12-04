@@ -34,6 +34,8 @@ import {
 import { FindBox } from './Find';
 import type { FindHit } from './findMatch';
 import { AboutDialog, ImportChoiceDialog, type ImportChoice } from './Dialogs';
+import { EmptyCanvas, TemplateDialog } from './TemplatePicker';
+import type { Template } from './templates/index';
 import { StatusBar, type Notice } from './StatusBar';
 import { Editor } from './Editor';
 import { Inspector } from './Inspector';
@@ -120,6 +122,7 @@ export function App() {
   /** Asking whether an import replaces the document or opens as a new one. */
   const [importAsk, setImportAsk] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   /** The document came from, or was saved to, a file; its draft is then kept under that name. */
   const [named, setNamed] = useState(false);
   /** Save writes straight back to the file (File System Access API or the desktop app). */
@@ -524,19 +527,33 @@ export function App() {
   /** Save downloads a copy: no file to write back to, and no way to pick one. */
   const downloads = !writable && !canPickSaveLocation;
 
-  function doNew() {
-    if (!confirmDiscard()) return;
+  /** Replaces the document with a new, untitled one holding `next` (nothing to save yet). */
+  function newDocument(next: string) {
     forgetOffer();
     void dropDraft();
-    const blank = serializeArchitecture(emptyDiagram());
     handle.current = undefined;
     setFileName(t('file.untitled'));
     setNamed(false);
     setWritable(false);
-    setSavedText(blank);
+    setSavedText(next);
     undo.current = [];
+  }
+
+  function doNew() {
+    if (!confirmDiscard()) return;
+    const blank = serializeArchitecture(emptyDiagram());
+    newDocument(blank);
     setText(blank);
     setSelection(null);
+  }
+
+  /** A template opens as a new untitled document; it never writes to the open file. */
+  function doNewFromTemplate(template: Template) {
+    if (!confirmDiscard()) return;
+    setTemplatesOpen(false);
+    newDocument(template.text);
+    setView('canvas');
+    void loadText(template.text);
   }
 
   function recoverDraft() {
@@ -770,6 +787,14 @@ export function App() {
   }, [panes.layout.focus, focusStatus, flash]);
   const commands: Command[] = [
     { id: 'new', label: t('toolbar.new'), group: actions, icon: 'file-plus', run: doNew },
+    {
+      id: 'new-template',
+      label: t('toolbar.newFromTemplate'),
+      group: actions,
+      icon: 'layout-template',
+      keywords: 'template starter example new',
+      run: () => setTemplatesOpen(true),
+    },
     {
       id: 'open',
       label: t('toolbar.open'),
@@ -1052,6 +1077,7 @@ export function App() {
         legend={legend}
         onLegend={setLegend}
         onNew={doNew}
+        onNewFromTemplate={() => setTemplatesOpen(true)}
         onOpen={() => void doOpen()}
         onSave={(as) => void doSave(as)}
         saveLabel={downloads ? t('toolbar.download') : t('toolbar.save')}
@@ -1147,6 +1173,13 @@ export function App() {
                     menuActions={menuActions}
                     revealRef={reveal}
                   />
+                  {view === 'canvas' && diagram.nodes.length === 0 && (
+                    <EmptyCanvas
+                      onTemplate={() => setTemplatesOpen(true)}
+                      onImport={doImportIac}
+                      onOpen={() => void doOpen()}
+                    />
+                  )}
                   {find.open && view === 'canvas' && (
                     <FindBox
                       diagram={diagram}
@@ -1198,6 +1231,13 @@ export function App() {
         }}
       />
       <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      <TemplateDialog
+        open={templatesOpen}
+        onChoose={(template) => {
+          if (template) doNewFromTemplate(template);
+          else setTemplatesOpen(false);
+        }}
+      />
       {commandsOpen && (
         <CommandPalette
           onClose={() => setCommandsOpen(false)}

@@ -2,6 +2,7 @@ const en = {
   app: { tagline: 'Architecture as code' },
   toolbar: {
     new: 'New',
+    newFromTemplate: 'New from template…',
     open: 'Open…',
     save: 'Save',
     saveAs: 'Save as…',
@@ -297,6 +298,50 @@ const en = {
     deletedEdges: 'Deleted {{n}} connections',
     pasted: 'Pasted {{name}}',
     pastedMore: 'Pasted {{name}} and {{n}} more',
+  },
+  templates: {
+    title: 'Start from a template',
+    intro:
+      'Each template is a laid-out, colored diagram to adapt. It opens as a new, untitled document.',
+    cancel: 'Cancel',
+    items: {
+      threeTier: {
+        name: 'Three-tier web app',
+        description:
+          'CDN, WAF and a load balancer in front of two app servers, a database and a cache.',
+      },
+      kubernetes: {
+        name: 'Kubernetes platform',
+        description:
+          'A cluster with namespaces and a Gateway, managed data services, CI/CD and GitOps.',
+      },
+      eventDriven: {
+        name: 'Event-driven',
+        description: 'An API gateway and functions connected by a queue and an event stream.',
+      },
+      dataPlatform: {
+        name: 'Data platform',
+        description:
+          'Change data capture into a stream, a data lake and a warehouse, with dashboards.',
+      },
+      homelab: {
+        name: 'Homelab',
+        description:
+          'Router, firewall and VLANs, with a hypervisor host running self-hosted services.',
+      },
+      hybrid: {
+        name: 'Hybrid on-prem and cloud',
+        description: 'A data center linked to a cloud region over a site-to-site VPN.',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: 'This diagram is empty',
+    message:
+      'Start from a template, import your infrastructure code, or open a diagram you already have.',
+    template: 'Start from a template',
+    open: 'Open a .mmd file',
+    hint: 'Drag an icon from the palette or press {{shortcut}}',
   },
   status: {
     saved: 'Saved',

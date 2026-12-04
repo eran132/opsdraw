@@ -4,6 +4,7 @@ const he: Messages = {
   app: { tagline: 'ארכיטקטורה כקוד' },
   toolbar: {
     new: 'חדש',
+    newFromTemplate: 'חדש מתבנית…',
     open: 'פתיחה…',
     save: 'שמירה',
     saveAs: 'שמירה בשם…',
@@ -293,6 +294,44 @@ const he: Messages = {
     deletedEdges: '{{n}} חיבורים נמחקו',
     pasted: '{{name}} הודבק',
     pastedMore: '{{name}} ועוד {{n}} הודבקו',
+  },
+  templates: {
+    title: 'התחלה מתבנית',
+    intro: 'כל תבנית היא דיאגרמה מסודרת וצבועה שאפשר להתאים. היא נפתחת כמסמך חדש ללא שם.',
+    cancel: 'ביטול',
+    items: {
+      threeTier: {
+        name: 'יישום ווב תלת־שכבתי',
+        description: 'CDN, WAF ומאזן עומסים לפני שני שרתי יישום, מסד נתונים ומטמון.',
+      },
+      kubernetes: {
+        name: 'פלטפורמת Kubernetes',
+        description: 'אשכול עם מרחבי שמות ו־Gateway, שירותי נתונים מנוהלים, CI/CD ו־GitOps.',
+      },
+      eventDriven: {
+        name: 'מונחה אירועים',
+        description: 'שער API ופונקציות שמחוברים בתור ובזרם אירועים.',
+      },
+      dataPlatform: {
+        name: 'פלטפורמת נתונים',
+        description: 'לכידת שינויים לזרם, אגם נתונים ומחסן נתונים, עם לוחות מחוונים.',
+      },
+      homelab: {
+        name: 'מעבדה ביתית',
+        description: 'נתב, חומת אש ו־VLANs, עם מארח וירטואליזציה שמריץ שירותים באירוח עצמי.',
+      },
+      hybrid: {
+        name: 'היברידי: מקומי וענן',
+        description: 'מרכז נתונים שמחובר לאזור ענן ב־VPN בין אתרים.',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: 'הדיאגרמה ריקה',
+    message: 'אפשר להתחיל מתבנית, לייבא את קוד התשתית או לפתוח דיאגרמה קיימת.',
+    template: 'התחלה מתבנית',
+    open: 'פתיחת קובץ ‎.mmd',
+    hint: 'גררו סמל מהלוח או הקישו {{shortcut}}',
   },
   status: {
     saved: 'נשמר',

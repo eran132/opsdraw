@@ -8,6 +8,13 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
 
 ### Added
 
+- App: six diagram templates (three-tier web app, Kubernetes platform, event-driven, data
+  platform, homelab, hybrid on-premises and cloud) under **File › New from template…** and in
+  the command palette. Each is a laid-out, colored `.mmd` file in `packages/app/src/templates/`
+  that passes `opsdraw validate --strict` in CI, and opens as a new untitled document (asking
+  first when there are unsaved changes).
+- App: an empty canvas shows a card with **Start from a template**, Import infrastructure…,
+  Open a .mmd file, and how to add a first node from the palette or Ctrl+K.
 - App: Find in diagram (Ctrl+F, ⌘F on macOS, or View › Find…) opens a search box over the
   canvas that matches node ids, labels and connection labels, case- and accent-insensitively.
   Enter selects and centres the first match and then the next one ("2 of 5"), Shift+Enter the
@@ -56,6 +63,8 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
 
 ### Fixed
 
+- App: groups on the canvas no longer sit inside React Flow's default group frame, which drew a
+  second border around them and a gray box behind them in dark mode.
 - Documentation described the desktop app and git merge driver as planned; they ship.
 - A flaky e2e test on macOS (shift-drag selection box starting on a node).
 

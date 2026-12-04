@@ -1,0 +1,48 @@
+---
+title: Data platform
+---
+architecture-beta
+
+  group ingestion(lucide:network)[Ingestion]
+  group warehousing(lucide:network)[Storage and transformation]
+  group analytics(lucide:network)[Analytics]
+
+  service appdb(database)[Application database]
+  service cdc(lucide:funnel)[Change data capture] in ingestion
+  service stream(lucide:radio-tower)[Event stream] in ingestion
+  service processing(lucide:waves)[Stream processing] in ingestion
+  service lake(lucide:archive)[Data lake] in warehousing
+  service warehouse(lucide:table)[Data warehouse] in warehousing
+  service orchestrator(lucide:workflow)[Workflow scheduler] in warehousing
+  service dashboards(lucide:layout-dashboard)[Dashboards] in analytics
+  service idp(lucide:fingerprint)[Identity provider] in analytics
+  service analysts(lucide:users)[Analysts]
+
+  appdb:R -[change log]-> L:cdc
+  cdc:R --> L:stream
+  stream:R --> L:processing
+  processing:B -[raw events]-> L:lake
+  lake:R -[load]-> L:warehouse
+  orchestrator:T -[transform]-> B:warehouse
+  dashboards:L -[SQL]-> R:warehouse
+  idp:T -[SSO]-> B:dashboards
+  analysts:L --> R:dashboards
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos ingestion 192 12 484 152
+  %% @pos warehousing 736 224 316 304
+  %% @pos analytics 1112 224 144 304
+  %% @pos appdb 12 52
+  %% @pos cdc 24 40
+  %% @pos stream 196 40
+  %% @pos processing 364 40
+  %% @pos lake 24 40
+  %% @pos warehouse 196 40
+  %% @pos orchestrator 196 192
+  %% @pos dashboards 24 40
+  %% @pos idp 24 192
+  %% @pos analysts 1340 264
+  %% @style analytics fill=blue stroke=blue
+  %% @style idp stroke=red
+  %% @style ingestion fill=teal stroke=teal
+  %% @style warehousing fill=purple stroke=purple

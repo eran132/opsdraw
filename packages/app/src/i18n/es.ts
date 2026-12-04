@@ -4,6 +4,7 @@ const es: Messages = {
   app: { tagline: 'Arquitectura como código' },
   toolbar: {
     new: 'Nuevo',
+    newFromTemplate: 'Nuevo desde plantilla…',
     open: 'Abrir…',
     save: 'Guardar',
     saveAs: 'Guardar como…',
@@ -305,6 +306,51 @@ const es: Messages = {
     deletedEdges: 'Se eliminaron {{n}} conexiones',
     pasted: 'Se pegó {{name}}',
     pastedMore: 'Se pegó {{name}} y {{n}} más',
+  },
+  templates: {
+    title: 'Empezar con una plantilla',
+    intro:
+      'Cada plantilla es un diagrama ya distribuido y coloreado para adaptar. Se abre como un documento nuevo sin título.',
+    cancel: 'Cancelar',
+    items: {
+      threeTier: {
+        name: 'Aplicación web de tres capas',
+        description:
+          'CDN, WAF y un balanceador de carga delante de dos servidores de aplicaciones, una base de datos y una caché.',
+      },
+      kubernetes: {
+        name: 'Plataforma Kubernetes',
+        description:
+          'Un clúster con espacios de nombres y un Gateway, servicios de datos gestionados, CI/CD y GitOps.',
+      },
+      eventDriven: {
+        name: 'Orientada a eventos',
+        description: 'Un API gateway y funciones conectadas por una cola y un flujo de eventos.',
+      },
+      dataPlatform: {
+        name: 'Plataforma de datos',
+        description:
+          'Captura de cambios hacia un flujo, un data lake y un almacén de datos, con paneles.',
+      },
+      homelab: {
+        name: 'Homelab',
+        description:
+          'Router, cortafuegos y VLAN, con un host de virtualización que ejecuta servicios autoalojados.',
+      },
+      hybrid: {
+        name: 'Híbrido: local y nube',
+        description:
+          'Un centro de datos conectado a una región de nube mediante una VPN de sitio a sitio.',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: 'Este diagrama está vacío',
+    message:
+      'Empieza con una plantilla, importa tu código de infraestructura o abre un diagrama que ya tengas.',
+    template: 'Empezar con una plantilla',
+    open: 'Abrir un archivo .mmd',
+    hint: 'Arrastra un icono desde la paleta o pulsa {{shortcut}}',
   },
   status: {
     saved: 'Guardado',

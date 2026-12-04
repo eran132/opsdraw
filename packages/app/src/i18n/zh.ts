@@ -4,6 +4,7 @@ const zh: Messages = {
   app: { tagline: '架构即代码' },
   toolbar: {
     new: '新建',
+    newFromTemplate: '从模板新建…',
     open: '打开…',
     save: '保存',
     saveAs: '另存为…',
@@ -291,6 +292,44 @@ const zh: Messages = {
     deletedEdges: '已删除 {{n}} 个连接',
     pasted: '已粘贴 {{name}}',
     pastedMore: '已粘贴 {{name}} 及其他 {{n}} 项',
+  },
+  templates: {
+    title: '从模板开始',
+    intro: '每个模板都是已排好版、配好色的图，可按需修改。它会作为新的未命名文档打开。',
+    cancel: '取消',
+    items: {
+      threeTier: {
+        name: '三层 Web 应用',
+        description: 'CDN、WAF 和负载均衡器，后面是两台应用服务器、一个数据库和一个缓存。',
+      },
+      kubernetes: {
+        name: 'Kubernetes 平台',
+        description: '带命名空间和 Gateway 的集群、托管数据服务、CI/CD 与 GitOps。',
+      },
+      eventDriven: {
+        name: '事件驱动',
+        description: 'API 网关和函数，通过队列和事件流相连。',
+      },
+      dataPlatform: {
+        name: '数据平台',
+        description: '变更数据捕获进入事件流、数据湖和数据仓库，并配有仪表板。',
+      },
+      homelab: {
+        name: '家庭实验室',
+        description: '路由器、防火墙和 VLAN，以及运行自托管服务的虚拟化主机。',
+      },
+      hybrid: {
+        name: '混合：本地与云',
+        description: '通过站点到站点 VPN 连接到云区域的数据中心。',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: '这张图是空的',
+    message: '从模板开始、导入基础设施代码，或打开已有的图。',
+    template: '从模板开始',
+    open: '打开 .mmd 文件',
+    hint: '从图标面板拖入图标，或按 {{shortcut}}',
   },
   status: {
     saved: '已保存',

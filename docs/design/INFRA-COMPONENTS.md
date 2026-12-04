@@ -48,7 +48,7 @@ Rankings below weigh agreement between sources more than any single number.
 | C6  | **Gateway API** (Gateway, HTTPRoute, GRPCRoute) is a first-class Kubernetes import and is drawn like Ingress. ingress-nginx was retired in March 2026 and the Kubernetes project recommends Gateway ([k8s blog](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/)), yet the diagram tools surveyed draw it 0% of the time.                                                  | S      |
 | C7  | An **AI** category ships now: LLM API, model serving, vector database, GPU node, agent / MCP server, LLM gateway. AI is in 58% of enterprises' cloud use (Flexera 2026), and 66% of organizations hosting generative-AI models use Kubernetes for inference (CNCF 2025).                                                                                                                   | S      |
 | C8  | An **On-prem & hardware** category covers the homelab and enterprise data center: hypervisor host, VM, data center, switch, Wi-Fi AP, UPS, camera/NVR, single-board computer. Proxmox leads self-hosting at 45%, and enterprises are moving off VMware.                                                                                                                                    | S      |
-| C9  | Six templates ship (UX-DECISIONS D10), built only from Tier 1 and Tier 2 entries.                                                                                                                                                                                                                                                                                                          | M      |
+| C9  | Six templates ship (UX-DECISIONS D10), built only from Tier 1 and Tier 2 entries. Done: `packages/app/src/templates/`.                                                                                                                                                                                                                                                                     | M      |
 | C10 | Each new entry gets `icons.<name>` translations in all eight locales in the same change, as the palette falls back to the English title otherwise.                                                                                                                                                                                                                                         | S      |
 
 ## Tier 1: one click away (46)
@@ -160,14 +160,18 @@ Remove the dead branches in `LUCIDE_TO_BUILTIN` that name non-existent Lucide ic
 
 ## Templates (UX-DECISIONS D10)
 
-| Template             | Components                                                                                                                                                                                           |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Three-tier web app   | User, CDN / edge, WAF, Load balancer, Server / VM ×2 in a private Network, Database, Cache, Object storage, Monitoring, Secrets — the existing `examples/aws-three-tier.mmd`                         |
-| Kubernetes platform  | Users, DNS, Load balancer, cluster with Namespaces, Gateway, Workloads, Database, Cache, Container registry, Source repository, CI/CD pipeline, GitOps controller, Monitoring, Logs, Certificates    |
-| Event-driven         | API gateway, Function ×3, Queue, Event stream, NoSQL DB, Object storage, Workflow, Email / SMS, Monitoring                                                                                           |
-| Data platform        | Database, CDC (ETL), Event stream, Stream processing, Object storage, Data warehouse, Workflow (Airflow), Dashboards, Identity provider                                                              |
-| Homelab              | Internet, Router / NAT, Firewall, Switch, VLAN Networks, Hypervisor host with VMs, NAS, DNS, Reverse proxy, VPN, Home automation, Media server, Backup — the existing `examples/proxmox-homelab.mmd` |
-| AI / RAG application | User, Web client, API gateway, Container (app), LLM API, Vector database, Object storage, LLM gateway, Model serving on GPU node, LLM observability, Secrets                                         |
+| Template                  | Components                                                                                                                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Three-tier web app        | User, CDN / edge, WAF, Load balancer, Server / VM ×2 in a private Network, Database, Cache, Object storage, Monitoring, Secrets — the existing `examples/aws-three-tier.mmd`                                        |
+| Kubernetes platform       | Users, DNS, Load balancer, cluster with Namespaces, Gateway, Workloads, Database, Cache, Container registry, Source repository, CI/CD pipeline, GitOps controller, Monitoring, Logs, Certificates                   |
+| Event-driven              | API gateway, Function ×3, Queue, Event stream, NoSQL DB, Object storage, Workflow, Email / SMS, Monitoring                                                                                                          |
+| Data platform             | Database, CDC (ETL), Event stream, Stream processing, Object storage, Data warehouse, Workflow (Airflow), Dashboards, Identity provider                                                                             |
+| Homelab                   | Internet, Router / NAT, Firewall, Switch, VLAN Networks, Hypervisor host with VMs, NAS, DNS, Reverse proxy, VPN, Home automation, Media server, Backup — the existing `examples/proxmox-homelab.mmd`                |
+| Hybrid on-prem plus cloud | Staff, Customers, Identity provider, Data center with Firewall, Hypervisor host with VMs, Database, SAN, VPN, Cloud region with Network, VPN, Load balancer, Kubernetes cluster, Object storage, Backup, Monitoring |
+
+An **AI / RAG application** template (User, Web client, API gateway, Container (app), LLM API,
+Vector database, Object storage, LLM gateway, Model serving on GPU node, LLM observability,
+Secrets) is a candidate for a seventh; D10 chose the hybrid template for the first six.
 
 ## Open questions
 
