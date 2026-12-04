@@ -152,6 +152,8 @@ interface Props {
   active?: boolean;
   /** Context menu items that reach outside the canvas; without them those items are left out. */
   menuActions?: CanvasMenuActions;
+  /** Set to a function that pans to an item when it is out of view (for the editor, D22). */
+  ensureVisibleRef?: React.RefObject<((s: Selection) => void) | null>;
   /** Set by the canvas: centres a node or connection in the view (Find, Go to). */
   revealRef?: React.RefObject<((target: RevealTarget) => void) | null>;
 }
@@ -231,6 +233,7 @@ export function Canvas({
   onLabelDraft,
   active = true,
   menuActions,
+  ensureVisibleRef,
   revealRef,
 }: Props) {
   // Lets the e2e suite check the error boundary around the stage.
@@ -376,6 +379,56 @@ export function Canvas({
     fitting.current = false;
     userMoved.current = true;
   }, []);
+
+  // Pans, keeping the zoom, to put an item in the middle when it is out of view; an item already
+  // wholly in view stays where it is. A pan counts as the user moving the view (D20).
+  useEffect(() => {
+    if (!ensureVisibleRef) return;
+    ensureVisibleRef.current = (s: Selection) => {
+      const el = container.current;
+      if (!el || !activeRef.current || !el.clientWidth || !s) return;
+      let box: { x: number; y: number; w: number; h: number } | null = null;
+      if (s.type === 'edge') {
+        const e = diagramRef.current.edges[s.index];
+        const a = e && rectOf(e.from);
+        const b = e && rectOf(e.to);
+        if (!e || !a || !b) return;
+        // Its middle: the middle bend of a stored route, else halfway between the two nodes.
+        const mid = e.route?.length
+          ? e.route[Math.floor(e.route.length / 2)]!
+          : { x: (a.x + a.w / 2 + b.x + b.w / 2) / 2, y: (a.y + a.h / 2 + b.y + b.h / 2) / 2 };
+        box = { x: mid.x - 24, y: mid.y - 24, w: 48, h: 48 };
+      } else {
+        for (const id of selectedNodeIds(s)) {
+          const r = rectOf(id);
+          if (!r) continue;
+          box = box
+            ? {
+                x: Math.min(box.x, r.x),
+                y: Math.min(box.y, r.y),
+                w: Math.max(box.x + box.w, r.x + r.w) - Math.min(box.x, r.x),
+                h: Math.max(box.y + box.h, r.y + r.h) - Math.min(box.y, r.y),
+              }
+            : r;
+        }
+      }
+      if (!box) return;
+      const { x, y, zoom } = rf.getViewport();
+      const left = -x / zoom;
+      const top = -y / zoom;
+      const inView =
+        box.x >= left &&
+        box.y >= top &&
+        box.x + box.w <= left + el.clientWidth / zoom &&
+        box.y + box.h <= top + el.clientHeight / zoom;
+      if (inView) return;
+      onUserMove();
+      void rf.setCenter(box.x + box.w / 2, box.y + box.h / 2, { zoom });
+    };
+    return () => {
+      ensureVisibleRef.current = null;
+    };
+  }, [ensureVisibleRef, rectOf, rf, onUserMove]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange<ArchFlowNode>[]) => setNodes((ns) => applyNodeChanges(changes, ns)),
