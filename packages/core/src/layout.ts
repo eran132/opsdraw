@@ -3,6 +3,9 @@ import type { ElkExtendedEdge, ElkNode, ElkPort } from 'elkjs/lib/elk-api';
 import type { ArchEdge, ArchNode, Diagram, NodeLayout, Point, Rect, Side } from './model';
 import { makeId } from './model';
 import { absoluteRects } from './svg';
+import { DEFAULT_ASPECT_RATIO, wrapRows } from './wrap';
+
+export { DEFAULT_ASPECT_RATIO } from './wrap';
 
 export const SERVICE_SIZE = { w: 96, h: 88 };
 export const JUNCTION_SIZE = { w: 16, h: 16 };
@@ -412,6 +415,16 @@ async function runElk(
   return { layout, rects, routes };
 }
 
+export interface AutoLayoutOptions {
+  /**
+   * Width over height the result should roughly keep (default 16:10). A layout much longer than
+   * that along its direction wraps its top-level groups into rows (→) or columns (↓).
+   */
+  aspectRatio?: number;
+  /** `false` keeps ELK's single strip, however long. */
+  wrap?: boolean;
+}
+
 /**
  * Lays out the whole diagram with ELK's layered algorithm, nesting groups.
  * Positions come back relative to the parent group, which is what the canvas and file store.
@@ -419,19 +432,29 @@ async function runElk(
  * It runs twice: the first pass gives the geometry `assignPorts` picks one side per edge end
  * from (adding hub junctions where a node has more than four edges), and the second lays the
  * diagram out again with those sides fixed, so ELK's orthogonal edge routes leave and enter
- * exactly where Mermaid attaches the edges. The routes are kept as `edge.route`.
+ * exactly where Mermaid attaches the edges. The routes are kept as `edge.route`. Finally a very
+ * long result is wrapped into rows or columns (see `wrapRows`), which keeps every edge's sides.
  */
 export async function autoLayout(
   diagram: Diagram,
   direction: LayoutDirection = 'RIGHT',
+  options: AutoLayoutOptions = {},
 ): Promise<Diagram> {
   const first = await runElk(diagram, direction, false);
   const ported = assignPorts({ ...diagram, layout: first.layout }, first.rects);
   const second = await runElk(ported, direction, true);
+  const { layout, routes } =
+    options.wrap === false
+      ? second
+      : wrapRows(
+          { nodes: ported.nodes, edges: ported.edges, ...second },
+          direction,
+          options.aspectRatio ?? DEFAULT_ASPECT_RATIO,
+        );
   const edges = ported.edges.map((e, i) => {
     const { route: _route, ...rest } = e;
-    const route = second.routes[i];
+    const route = routes[i];
     return route ? { ...rest, route } : rest;
   });
-  return { ...ported, layout: second.layout, edges };
+  return { ...ported, layout, edges };
 }
