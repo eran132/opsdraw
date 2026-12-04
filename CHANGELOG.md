@@ -8,6 +8,11 @@ versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the se
 
 ### Added
 
+- App: selection is linked between the code editor and the canvas. Selecting nodes or a
+  connection marks their statement lines with a bar and dims their `@pos`, `@style` and `@route`
+  lines, scrolling the editor only when the line is out of view and the editor is not in use;
+  putting the cursor on a statement or directive line selects its node or connection, panning
+  the canvas only when it is out of view.
 - App: six diagram templates (three-tier web app, Kubernetes platform, event-driven, data
   platform, homelab, hybrid on-premises and cloud) under **File › New from template…** and in
   the command palette. Each is a laid-out, colored `.mmd` file in `packages/app/src/templates/`
