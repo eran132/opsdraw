@@ -107,6 +107,12 @@ export interface SearchHit {
 
 const lucideNames = Object.keys(lucidePack.icons);
 
+/** Every Lucide name an icon reference can use, aliases included (as `opsdraw validate`). */
+export const lucideRefNames = (): string[] => [
+  ...lucideNames,
+  ...Object.keys((lucidePack as { aliases?: Record<string, unknown> }).aliases ?? {}),
+];
+
 /**
  * Searches the curated set first (by name, English title, keywords and `titleOf`, the title in
  * the UI language), then imported packs, then every Lucide icon.

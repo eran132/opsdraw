@@ -152,6 +152,11 @@ interface Props {
   active?: boolean;
   /** Context menu items that reach outside the canvas; without them those items are left out. */
   menuActions?: CanvasMenuActions;
+  /**
+   * The canvas shows the last valid version of a text that does not parse (D24): anything that
+   * would write it back over the text is off. Selecting, panning and zooming still work.
+   */
+  readOnly?: boolean;
   /** Set to a function that pans to an item when it is out of view (for the editor, D22). */
   ensureVisibleRef?: React.RefObject<((s: Selection) => void) | null>;
   /** Set by the canvas: centres a node or connection in the view (Find, Go to). */
@@ -233,6 +238,7 @@ export function Canvas({
   onLabelDraft,
   active = true,
   menuActions,
+  readOnly = false,
   ensureVisibleRef,
   revealRef,
 }: Props) {
@@ -260,6 +266,8 @@ export function Canvas({
   const container = useRef<HTMLDivElement>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
 
   useEffect(() => {
     const next = toFlowNodes(diagram, new Set(selectedKey ? selectedKey.split('\n') : []));
@@ -666,6 +674,7 @@ export function Canvas({
       const raw = event.dataTransfer.getData(DRAG_MIME);
       if (!raw) return;
       event.preventDefault();
+      if (readOnlyRef.current) return;
       const item = JSON.parse(raw) as PaletteItem;
       const d = diagramRef.current;
       const point = rf.screenToFlowPosition({ x: event.clientX, y: event.clientY });
@@ -743,6 +752,7 @@ export function Canvas({
   const clipboardAction = useCallback(
     /** `at`: where to paste (flow coordinates), instead of the pointer. */
     async (key: 'd' | 'c' | 'x' | 'v', at?: { x: number; y: number }) => {
+      if (readOnlyRef.current && key !== 'c') return;
       const d = diagramRef.current;
       let ids = nodesRef.current.filter((n) => n.selected).map((n) => n.id);
       // A shortcut pressed right after a click can arrive before the canvas state re-renders.
@@ -791,6 +801,7 @@ export function Canvas({
   const startEdit = useCallback(
     (target: EditTarget) => {
       commitNudge();
+      if (readOnlyRef.current) return false;
       if (target.type === 'node') {
         const n = diagramRef.current.nodes.find((x) => x.id === target.id);
         if (!n || n.kind === 'junction') return false;
@@ -1243,6 +1254,7 @@ export function Canvas({
         }
         return;
       }
+      if (readOnlyRef.current) return;
       const all = nodesRef.current;
       const selected = new Set(all.filter((n) => n.selected).map((n) => n.id));
       const byId = new Map(all.map((n) => [n.id, n]));
@@ -1311,6 +1323,7 @@ export function Canvas({
           ref={container}
           className="canvas"
           data-active={active}
+          data-readonly={readOnly || undefined}
           // Hidden behind the preview: out of the tab order and the accessibility tree.
           inert={!active}
           dir="ltr"
@@ -1368,7 +1381,9 @@ export function Canvas({
             onEdgeDoubleClick={(_, edge) => startEdit({ type: 'edge', id: edge.id })}
             connectionMode={ConnectionMode.Loose}
             // React Flow listens for Delete on the whole document; not while the canvas is hidden.
-            deleteKeyCode={active ? DELETE_KEYS : null}
+            deleteKeyCode={active && !readOnly ? DELETE_KEYS : null}
+            nodesDraggable={!readOnly}
+            nodesConnectable={!readOnly}
             multiSelectionKeyCode={MULTI_SELECT_KEYS}
             // Arrow keys are handled above, in grid steps and as one undoable change.
             disableKeyboardA11y
@@ -1396,7 +1411,9 @@ export function Canvas({
             x={menu.x}
             y={menu.y}
             label={t('contextMenu.label')}
-            entries={menuEntries(menu.target)}
+            entries={
+              readOnly ? viewOnlyEntries(menuEntries(menu.target)) : menuEntries(menu.target)
+            }
             host={container.current.closest('.app') ?? document.body}
             onClose={closeMenu}
           />
@@ -1404,4 +1421,19 @@ export function Canvas({
       </LabelEditContext.Provider>
     </CanvasActionsContext.Provider>
   );
+}
+
+/** Context menu items that only look or navigate: the rest would edit a read-only canvas. */
+const VIEW_ONLY = new Set(['fit', 'reveal']);
+
+function viewOnlyEntries(entries: MenuEntry[]): MenuEntry[] {
+  const out: MenuEntry[] = [];
+  for (const e of entries) {
+    if (e.type === 'separator') {
+      // No separator first or twice in a row.
+      if (out.length && out[out.length - 1]!.type !== 'separator') out.push(e);
+    } else if (VIEW_ONLY.has(e.id)) out.push(e);
+  }
+  if (out[out.length - 1]?.type === 'separator') out.pop();
+  return out;
 }
