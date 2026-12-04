@@ -4,6 +4,7 @@ const fr: Messages = {
   app: { tagline: "L'architecture en tant que code" },
   toolbar: {
     new: 'Nouveau',
+    newFromTemplate: 'Nouveau à partir d’un modèle…',
     open: 'Ouvrir…',
     save: 'Enregistrer',
     saveAs: 'Enregistrer sous…',
@@ -310,6 +311,51 @@ const fr: Messages = {
     deletedEdges: '{{n}} connexions supprimées',
     pasted: '{{name}} collé',
     pastedMore: '{{name}} et {{n}} autres collés',
+  },
+  templates: {
+    title: 'Partir d’un modèle',
+    intro:
+      'Chaque modèle est un diagramme déjà disposé et coloré, à adapter. Il s’ouvre comme un nouveau document sans titre.',
+    cancel: 'Annuler',
+    items: {
+      threeTier: {
+        name: 'Application web à trois niveaux',
+        description:
+          'CDN, WAF et répartiteur de charge devant deux serveurs d’application, une base de données et un cache.',
+      },
+      kubernetes: {
+        name: 'Plateforme Kubernetes',
+        description:
+          'Un cluster avec des espaces de noms et une Gateway, des services de données gérés, CI/CD et GitOps.',
+      },
+      eventDriven: {
+        name: 'Événementiel',
+        description:
+          'Une passerelle API et des fonctions reliées par une file d’attente et un flux d’événements.',
+      },
+      dataPlatform: {
+        name: 'Plateforme de données',
+        description:
+          'Capture des changements vers un flux, un data lake et un entrepôt de données, avec des tableaux de bord.',
+      },
+      homelab: {
+        name: 'Homelab',
+        description:
+          'Routeur, pare-feu et VLAN, avec un hôte de virtualisation qui fait tourner des services auto-hébergés.',
+      },
+      hybrid: {
+        name: 'Hybride : sur site et cloud',
+        description: 'Un centre de données relié à une région cloud par un VPN site à site.',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: 'Ce diagramme est vide',
+    message:
+      'Partez d’un modèle, importez votre code d’infrastructure ou ouvrez un diagramme existant.',
+    template: 'Partir d’un modèle',
+    open: 'Ouvrir un fichier .mmd',
+    hint: 'Faites glisser une icône depuis la palette ou appuyez sur {{shortcut}}',
   },
   status: {
     saved: 'Enregistré',

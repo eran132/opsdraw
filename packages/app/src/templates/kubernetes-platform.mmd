@@ -1,0 +1,75 @@
+---
+title: Kubernetes platform
+---
+architecture-beta
+
+  group delivery(lucide:git-branch)[Delivery]
+  group cluster(lucide:boxes)[Kubernetes cluster]
+  group managed(cloud)[Managed services]
+  group platform(lucide:layers)[platform] in cluster
+  group ingress(lucide:layers)[ingress] in cluster
+  group apps(lucide:layers)[apps] in cluster
+
+  service users(lucide:users)[Users]
+  service dns(lucide:waypoints)[DNS]
+  service lb(lucide:split)[Load balancer]
+  service repo(lucide:git-fork)[Source repository] in delivery
+  service ci(lucide:git-branch)[CI/CD pipeline] in delivery
+  service logs(lucide:scroll-text)[Logs] in platform
+  service gitops(lucide:git-pull-request)[GitOps controller] in platform
+  service monitoring(lucide:activity)[Monitoring] in platform
+  service gateway(lucide:door-open)[Gateway] in ingress
+  service certs(lucide:badge-check)[Certificates] in ingress
+  service web(lucide:package)[Web] in apps
+  service api(lucide:package)[API] in apps
+  service worker(lucide:package)[Worker] in apps
+  service registry(lucide:package-search)[Container registry] in managed
+  service db(database)[Database] in managed
+  service cache(lucide:zap)[Cache] in managed
+
+  users:R -[HTTPS]-> L:dns
+  dns:R --> L:lb
+  lb:R --> L:gateway
+  certs:T -[TLS]-> B:gateway
+  gateway:R -[HTTPRoute]-> L:web
+  gateway:T -[access logs]-> B:logs
+  web:R --> L:api
+  api:R -[SQL]-> L:db
+  api:B -[jobs]-> T:worker
+  worker:R --> L:cache
+  api:T -[metrics]-> B:monitoring
+  repo:R -[push]-> L:ci
+  ci:R -[image]-> L:registry
+  repo:B -[manifests]-> T:gitops
+  gitops:B -[deploy]-> T:web
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos delivery 736 12 316 152
+  %% @pos cluster 484 232 592 608
+  %% @pos managed 1112 12 144 804
+  %% @pos platform 48 40 520 152
+  %% @pos ingress 24 288 168 296
+  %% @pos apps 252 288 316 296
+  %% @pos users 12 560
+  %% @pos dns 184 560
+  %% @pos lb 352 560
+  %% @pos repo 24 40
+  %% @pos ci 196 40
+  %% @pos logs 24 40
+  %% @pos gitops 228 40
+  %% @pos monitoring 400 40
+  %% @pos gateway 48 40
+  %% @pos certs 48 184
+  %% @pos web 24 40
+  %% @pos api 196 40
+  %% @pos worker 196 184
+  %% @pos registry 24 40
+  %% @pos db 24 548
+  %% @pos cache 24 692
+  %% @style apps fill=blue stroke=blue
+  %% @style certs stroke=red
+  %% @style cluster stroke=blue
+  %% @style delivery fill=orange stroke=orange
+  %% @style ingress fill=teal stroke=teal
+  %% @style managed stroke=gray
+  %% @style platform fill=purple stroke=purple

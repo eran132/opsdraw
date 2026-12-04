@@ -1,0 +1,55 @@
+---
+title: Homelab
+---
+architecture-beta
+
+  group home(lucide:house)[Home network]
+  group servers(lucide:network)[VLAN 10: servers] in home
+  group iot(lucide:network)[VLAN 20: IoT] in home
+  group pve(lucide:server-cog)[Hypervisor host] in servers
+
+  service internet(internet)[Internet]
+  service router(lucide:router)[Router / NAT] in home
+  service firewall(lucide:brick-wall)[Firewall] in home
+  service switch(lucide:ethernet-port)[Switch] in home
+  service vpn(lucide:globe-lock)[VPN] in home
+  service automation(lucide:house)[Home automation] in iot
+  service dns(lucide:waypoints)[DNS] in pve
+  service proxy(lucide:arrow-right-left)[Reverse proxy] in pve
+  service media(lucide:clapperboard)[Media server] in pve
+  service backup(lucide:database-backup)[Backup] in pve
+  service nas(lucide:server-nas)[NAS] in servers
+
+  internet:R -[WAN]-> L:router
+  router:R --> L:firewall
+  firewall:R --> L:switch
+  firewall:B -[WireGuard]-> T:vpn
+  switch:R -[HTTPS]-> L:proxy
+  switch:T -[DNS]-> L:dns
+  switch:B --> L:automation
+  proxy:R --> L:media
+  media:R -[NFS]-> L:nas
+  backup:R -[snapshots]-> B:nas
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos home 192 12 1308 620
+  %% @pos servers 724 40 560 488
+  %% @pos iot 512 444 144 152
+  %% @pos pve 24 40 316 424
+  %% @pos internet 12 268
+  %% @pos router 24 256
+  %% @pos firewall 196 256
+  %% @pos switch 364 256
+  %% @pos vpn 196 400
+  %% @pos automation 24 40
+  %% @pos dns 24 40
+  %% @pos proxy 24 176
+  %% @pos media 196 176
+  %% @pos backup 196 312
+  %% @pos nas 440 216
+  %% @style firewall stroke=red
+  %% @style home stroke=gray
+  %% @style iot fill=green stroke=green
+  %% @style pve fill=orange stroke=orange
+  %% @style servers fill=blue stroke=blue
+  %% @style vpn stroke=red

@@ -1,4 +1,4 @@
-import { execSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseArchitecture, serializeArchitecture } from '@opsdraw/core';
 
 const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const repoRoot = path.resolve(pkgDir, '../..');
 const entry = path.join(pkgDir, 'dist', 'index.js');
 
 let dir: string;
@@ -59,7 +58,6 @@ const write = (p: string, text: string) => {
 };
 
 beforeAll(() => {
-  if (!existsSync(entry)) execSync('npm run build -w opsdraw', { cwd: repoRoot, stdio: 'inherit' });
   dir = mkdtempSync(path.join(os.tmpdir(), 'opsdraw-cli-'));
   write('infra/main.tf', TF);
   write('infra/k8s/app.yaml', K8S);

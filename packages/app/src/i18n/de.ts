@@ -4,6 +4,7 @@ const de: Messages = {
   app: { tagline: 'Architektur als Code' },
   toolbar: {
     new: 'Neu',
+    newFromTemplate: 'Neu aus Vorlage…',
     open: 'Öffnen…',
     save: 'Speichern',
     saveAs: 'Speichern unter…',
@@ -310,6 +311,52 @@ const de: Messages = {
     deletedEdges: '{{n}} Verbindungen gelöscht',
     pasted: '{{name}} eingefügt',
     pastedMore: '{{name}} und {{n}} weitere eingefügt',
+  },
+  templates: {
+    title: 'Mit einer Vorlage beginnen',
+    intro:
+      'Jede Vorlage ist ein angeordnetes, farbiges Diagramm zum Anpassen. Sie öffnet sich als neues, unbenanntes Dokument.',
+    cancel: 'Abbrechen',
+    items: {
+      threeTier: {
+        name: 'Dreischichtige Web-App',
+        description:
+          'CDN, WAF und Load Balancer vor zwei App-Servern, einer Datenbank und einem Cache.',
+      },
+      kubernetes: {
+        name: 'Kubernetes-Plattform',
+        description:
+          'Ein Cluster mit Namespaces und einem Gateway, verwaltete Datendienste, CI/CD und GitOps.',
+      },
+      eventDriven: {
+        name: 'Ereignisgesteuert',
+        description:
+          'Ein API-Gateway und Funktionen, verbunden über eine Queue und einen Event-Stream.',
+      },
+      dataPlatform: {
+        name: 'Datenplattform',
+        description:
+          'Change Data Capture in einen Stream, einen Data Lake und ein Data Warehouse, mit Dashboards.',
+      },
+      homelab: {
+        name: 'Homelab',
+        description:
+          'Router, Firewall und VLANs, mit einem Hypervisor-Host für selbst gehostete Dienste.',
+      },
+      hybrid: {
+        name: 'Hybrid: lokal und Cloud',
+        description:
+          'Ein Rechenzentrum, über ein Site-to-Site-VPN mit einer Cloud-Region verbunden.',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: 'Dieses Diagramm ist leer',
+    message:
+      'Beginnen Sie mit einer Vorlage, importieren Sie Ihren Infrastrukturcode oder öffnen Sie ein vorhandenes Diagramm.',
+    template: 'Mit einer Vorlage beginnen',
+    open: '.mmd-Datei öffnen',
+    hint: 'Ziehen Sie ein Symbol aus der Palette oder drücken Sie {{shortcut}}',
   },
   status: {
     saved: 'Gespeichert',

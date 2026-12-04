@@ -117,6 +117,13 @@ with them.
 The hosted build at <https://eran132.github.io/opsdraw/> is the same app; the steps below run it
 locally. Sample diagrams to open with **File › Open** are in [examples/](examples/).
 
+To start a new diagram, use **File › New from template…** (also in the command palette, and on the
+card an empty canvas shows). Six laid-out starters ship with the app: a three-tier web app, a
+Kubernetes platform, an event-driven serverless app, a data platform, a homelab, and a hybrid
+on-premises and cloud setup. They are plain `.mmd` files in
+[packages/app/src/templates/](packages/app/src/templates/), so you can also copy one straight into a
+repository.
+
 ![The OpsDraw editor: the Mermaid text of a three-tier AWS architecture on the left, the diagram on a canvas on the right](docs/media/screenshot.png)
 
 Requires Node.js 20.19 or newer.

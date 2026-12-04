@@ -4,6 +4,7 @@ const ar: Messages = {
   app: { tagline: 'البنية كتعليمات برمجية' },
   toolbar: {
     new: 'جديد',
+    newFromTemplate: 'جديد من قالب…',
     open: 'فتح…',
     save: 'حفظ',
     saveAs: 'حفظ باسم…',
@@ -301,6 +302,45 @@ const ar: Messages = {
     deletedEdges: 'تم حذف الاتصالات: {{n}}',
     pasted: 'تم لصق {{name}}',
     pastedMore: 'تم لصق {{name}} و{{n}} عناصر أخرى',
+  },
+  templates: {
+    title: 'البدء من قالب',
+    intro: 'كل قالب مخطط مرتب وملون يمكنك تعديله. يُفتح كمستند جديد بلا عنوان.',
+    cancel: 'إلغاء',
+    items: {
+      threeTier: {
+        name: 'تطبيق ويب ثلاثي الطبقات',
+        description:
+          'شبكة CDN وجدار WAF وموازن تحميل أمام خادمَي تطبيق وقاعدة بيانات وذاكرة تخزين مؤقت.',
+      },
+      kubernetes: {
+        name: 'منصة Kubernetes',
+        description: 'عنقود بمساحات أسماء وبوابة Gateway، وخدمات بيانات مُدارة، وCI/CD وGitOps.',
+      },
+      eventDriven: {
+        name: 'قائم على الأحداث',
+        description: 'بوابة API ودوال متصلة بطابور وتدفق أحداث.',
+      },
+      dataPlatform: {
+        name: 'منصة بيانات',
+        description: 'التقاط التغييرات إلى تدفق وبحيرة بيانات ومستودع بيانات، مع لوحات معلومات.',
+      },
+      homelab: {
+        name: 'مختبر منزلي',
+        description: 'موجّه وجدار حماية وشبكات VLAN، مع مضيف افتراضي يشغّل خدمات مستضافة ذاتيًا.',
+      },
+      hybrid: {
+        name: 'هجين: محلي وسحابي',
+        description: 'مركز بيانات متصل بمنطقة سحابية عبر VPN بين موقعين.',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: 'هذا المخطط فارغ',
+    message: 'ابدأ من قالب، أو استورد شيفرة البنية التحتية، أو افتح مخططًا موجودًا.',
+    template: 'البدء من قالب',
+    open: 'فتح ملف ‎.mmd',
+    hint: 'اسحب أيقونة من اللوحة أو اضغط {{shortcut}}',
   },
   status: {
     saved: 'تم الحفظ',
