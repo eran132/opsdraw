@@ -1,0 +1,59 @@
+---
+title: Three-tier web application
+---
+architecture-beta
+
+  group cloud(cloud)[Cloud]
+  group vnet(lucide:network)[Virtual network] in cloud
+  group public(lucide:network)[Public subnet] in vnet
+  group private(lucide:network)[Private subnet] in vnet
+
+  service user(lucide:user)[User]
+  service cdn(lucide:globe)[CDN] in cloud
+  service waf(lucide:shield)[WAF] in cloud
+  service storage(lucide:archive)[Object storage] in cloud
+  service monitoring(lucide:activity)[Monitoring] in cloud
+  service secrets(lucide:key-round)[Secrets] in cloud
+  service lb(lucide:split)[Load balancer] in public
+  service app1(server)[App server 1] in private
+  service cache(lucide:zap)[Cache] in private
+  service app2(server)[App server 2] in private
+  service db(database)[Database] in private
+
+  user:R -[HTTPS]-> L:cdn
+  cdn:R --> L:waf
+  cdn:B -[static files]-> T:storage
+  waf:R --> L:lb
+  lb:R -[HTTP]-> L:app1
+  lb:B -[HTTP]-> L:app2
+  app1:B --> T:cache
+  app2:T --> B:cache
+  app1:R -[SQL]-> T:db
+  app2:R -[SQL]-> B:db
+  app2:B -[credentials]-> T:secrets
+  waf:B -[logs]-> T:monitoring
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos cloud 160 12 952 656
+  %% @pos vnet 328 40 600 488
+  %% @pos public 24 40 144 152
+  %% @pos private 228 40 348 424
+  %% @pos user 12 132
+  %% @pos cdn 24 120
+  %% @pos waf 192 120
+  %% @pos storage 24 272
+  %% @pos monitoring 192 272
+  %% @pos secrets 580 544
+  %% @pos lb 24 40
+  %% @pos app1 24 40
+  %% @pos cache 24 176
+  %% @pos app2 24 312
+  %% @pos db 228 176
+  %% @style cache stroke=purple
+  %% @style cloud stroke=gray
+  %% @style db stroke=purple
+  %% @style private fill=blue stroke=blue
+  %% @style public fill=green stroke=green
+  %% @style secrets stroke=red
+  %% @style storage stroke=purple
+  %% @style waf stroke=red
