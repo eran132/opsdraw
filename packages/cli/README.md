@@ -238,6 +238,13 @@ npm test -w opsdraw
 node packages/cli/dist/index.js --help
 ```
 
+## Publishing
+
+To release: bump `version` in `package.json`, commit, and push a tag `cli-v<version>`. The
+`Publish CLI` workflow builds, tests, packs and runs the package, then publishes it to npm with
+provenance through npm trusted publishing, so no token lives in the repository. Run the
+workflow from the Actions tab with "dry run" on to check a release without publishing.
+
 ## License
 
 Apache-2.0
