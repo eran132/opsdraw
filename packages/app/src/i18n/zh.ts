@@ -4,12 +4,15 @@ const zh: Messages = {
   app: { tagline: '架构即代码' },
   toolbar: {
     new: '新建',
+    newFromTemplate: '从模板新建…',
     open: '打开…',
     save: '保存',
     saveAs: '另存为…',
     importIac: '导入基础设施…',
     exportSvg: '导出 SVG',
     exportPng: '导出 PNG',
+    exportIsoSvg: '等轴测 SVG',
+    exportIsoPng: '等轴测 PNG',
     layoutRight: '自动布局 →',
     layoutDown: '自动布局 ↓',
     iconPacks: '图标包…',
@@ -155,6 +158,11 @@ const zh: Messages = {
     githubIcons:
       'GitHub 和 GitLab 只能显示内置图标（cloud、database、disk、internet、server），其他图标会显示为占位符。若要按你看到的样子分享图表，请将导出的 SVG 提交到此文件旁边。',
     useBuiltins: '尽可能使用内置图标',
+    asGitHub: '按 GitHub 的渲染效果',
+    asGitHubHint: '像 GitHub 和 GitLab 一样用标准 Mermaid 绘制预览：只有五个内置图标，不加载图标包',
+    asGitHubReplaced_one: '此图中有 {{count}} 个图标 GitHub 无法绘制，会显示为问号。',
+    asGitHubReplaced_other: '此图中有 {{count}} 个图标 GitHub 无法绘制，会显示为问号。',
+    asGitHubAllDrawn: 'GitHub 能绘制此图中的所有图标。',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {
@@ -227,6 +235,20 @@ const zh: Messages = {
     legendOff: '从导出中移除图例',
     toggleTheme: '切换深色模式',
     showView: '显示{{name}}',
+    groupGoTo: '转到',
+  },
+  find: {
+    label: '在图中查找',
+    menu: '查找…',
+    placeholder: '查找节点和连接',
+    count_one: '{{count}} 个匹配',
+    count_other: '{{count}} 个匹配',
+    none: '无匹配',
+    position: '第 {{n}} 个，共 {{total}} 个',
+    previous: '上一个匹配',
+    next: '下一个匹配',
+    close: '关闭',
+    edgeHit: '{{label}}（{{from}} → {{to}}）',
   },
   panes: {
     wheelPan: '滚轮：平移',
@@ -290,6 +312,44 @@ const zh: Messages = {
     deletedEdges: '已删除 {{n}} 个连接',
     pasted: '已粘贴 {{name}}',
     pastedMore: '已粘贴 {{name}} 及其他 {{n}} 项',
+  },
+  templates: {
+    title: '从模板开始',
+    intro: '每个模板都是已排好版、配好色的图，可按需修改。它会作为新的未命名文档打开。',
+    cancel: '取消',
+    items: {
+      threeTier: {
+        name: '三层 Web 应用',
+        description: 'CDN、WAF 和负载均衡器，后面是两台应用服务器、一个数据库和一个缓存。',
+      },
+      kubernetes: {
+        name: 'Kubernetes 平台',
+        description: '带命名空间和 Gateway 的集群、托管数据服务、CI/CD 与 GitOps。',
+      },
+      eventDriven: {
+        name: '事件驱动',
+        description: 'API 网关和函数，通过队列和事件流相连。',
+      },
+      dataPlatform: {
+        name: '数据平台',
+        description: '变更数据捕获进入事件流、数据湖和数据仓库，并配有仪表板。',
+      },
+      homelab: {
+        name: '家庭实验室',
+        description: '路由器、防火墙和 VLAN，以及运行自托管服务的虚拟化主机。',
+      },
+      hybrid: {
+        name: '混合：本地与云',
+        description: '通过站点到站点 VPN 连接到云区域的数据中心。',
+      },
+    },
+  },
+  emptyCanvas: {
+    title: '这张图是空的',
+    message: '从模板开始、导入基础设施代码，或打开已有的图。',
+    template: '从模板开始',
+    open: '打开 .mmd 文件',
+    hint: '从图标面板拖入图标，或按 {{shortcut}}',
   },
   status: {
     saved: '已保存',

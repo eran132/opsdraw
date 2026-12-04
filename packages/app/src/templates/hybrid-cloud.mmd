@@ -1,0 +1,67 @@
+---
+title: Hybrid on-premises and cloud
+---
+architecture-beta
+
+  group dc(lucide:building-2)[On-premises data center]
+  group cloud(cloud)[Cloud region]
+  group hosts(lucide:server-cog)[Hypervisors] in dc
+  group vnet(lucide:network)[Virtual network] in cloud
+
+  service staff(lucide:users)[Staff]
+  service idp(lucide:fingerprint)[Identity provider]
+  service firewall(lucide:brick-wall)[Firewall] in dc
+  service erp(lucide:monitor-cog)[ERP VM] in hosts
+  service files(lucide:monitor-cog)[File server VM] in hosts
+  service db(database)[Database] in dc
+  service san(lucide:layers-3)[SAN] in dc
+  service vpn(lucide:globe-lock)[VPN gateway] in dc
+  service cloudvpn(lucide:globe-lock)[VPN gateway] in vnet
+  service k8s(lucide:boxes)[Kubernetes cluster] in vnet
+  service lb(lucide:split)[Load balancer] in vnet
+  service monitoring(lucide:activity)[Monitoring] in cloud
+  service storage(lucide:archive)[Object storage] in cloud
+  service backup(lucide:database-backup)[Backup] in cloud
+  service customers(lucide:user)[Customers]
+
+  staff:R -[HTTPS]-> L:firewall
+  staff:T -[SSO]-> L:idp
+  firewall:R --> L:erp
+  erp:R -[SQL]-> L:db
+  files:R -[iSCSI]-> L:san
+  db:R -[replication]-> L:vpn
+  vpn:R -[site-to-site]-> L:cloudvpn
+  cloudvpn:R --> L:k8s
+  k8s:R --> L:storage
+  k8s:T -[metrics]-> B:monitoring
+  lb:T --> B:k8s
+  customers:L -[HTTPS]-> R:lb
+  san:B -[offsite backup]-> L:backup
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos dc 192 220 756 352
+  %% @pos cloud 1020 12 540 688
+  %% @pos hosts 204 40 144 288
+  %% @pos vnet 24 248 312 288
+  %% @pos staff 12 300
+  %% @pos idp 216 112
+  %% @pos firewall 24 80
+  %% @pos erp 24 40
+  %% @pos files 24 176
+  %% @pos db 432 80
+  %% @pos san 432 216
+  %% @pos vpn 636 80
+  %% @pos cloudvpn 24 40
+  %% @pos k8s 192 40
+  %% @pos lb 192 176
+  %% @pos monitoring 216 40
+  %% @pos storage 420 288
+  %% @pos backup 48 576
+  %% @pos customers 1660 436
+  %% @style cloud stroke=blue
+  %% @style cloudvpn stroke=teal
+  %% @style dc stroke=gray
+  %% @style firewall stroke=red
+  %% @style hosts fill=orange stroke=orange
+  %% @style vnet fill=blue stroke=blue
+  %% @style vpn stroke=teal

@@ -1580,6 +1580,32 @@ button.stale-badge .ui-icon {
   flex-direction: column;
 }
 
+/* "As GitHub renders it" toggle, with a note on what GitHub can't draw while it is on. */
+.preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.preview-bar > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.preview-bar > button[aria-pressed='true'] {
+  color: var(--accent-text);
+}
+
+.preview-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
 .align-section h3 {
   margin: 0;
 }
@@ -1700,6 +1726,18 @@ button.stale-badge .ui-icon {
   text-align: center;
   word-break: break-word;
   line-height: 1.25;
+}
+
+/* React Flow's own group frame (padding, border, a light tint) would sit around ours: in dark
+   mode it showed as a gray box behind every group. The group is drawn by .arch-group alone. */
+.react-flow__node-group,
+.react-flow__node-group.selectable.selected,
+.react-flow__node-group.selectable:focus,
+.react-flow__node-group.selectable:hover {
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
 }
 
 .arch-group {
@@ -1946,6 +1984,71 @@ button.stale-badge .ui-icon {
   background: var(--surface-sunken);
 }
 
+/* Find in diagram (Ctrl+F): a small box at the top end of the canvas. */
+.find-box {
+  position: absolute;
+  top: var(--space-2);
+  inset-inline-end: var(--space-3);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: min(380px, calc(100% - 24px));
+  padding-inline: 10px 3px;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+  animation: pop-in var(--duration) var(--ease-out);
+}
+
+.find-box:focus-within {
+  border-color: var(--focus);
+}
+
+.find-box > input:not([type='checkbox']):not([type='file']) {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+}
+
+.find-box > input:focus-visible {
+  box-shadow: none !important;
+}
+
+.find-box .icon-button {
+  min-height: 28px;
+  width: 28px;
+  flex: none;
+}
+
+.find-count {
+  flex: none;
+  padding-inline: 4px;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.find-count.find-none {
+  color: var(--danger);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ---------- Responsive and motion ---------- */
 
 @media (max-width: 1360px) {
@@ -2008,6 +2111,116 @@ button.link-button:hover:not(:disabled) {
 
 .dialog-sm {
   width: min(440px, calc(100vw - 32px));
+}
+
+.dialog-lg {
+  width: min(880px, calc(100vw - 32px));
+}
+
+/* ---------- Templates (File › New from template, UX-DECISIONS D10) ---------- */
+
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A card, not a toolbar button: left-aligned text that wraps under its preview. */
+.template-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border-color: var(--border-subtle);
+  border-radius: var(--radius-lg);
+  text-align: start;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.template-card:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.template-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: contain;
+  margin-bottom: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.template-name {
+  padding: 0 var(--space-1);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.template-description {
+  padding: 0 var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+/* ---------- Empty canvas (UX-DECISIONS D9) ---------- */
+
+/* Over the canvas but not in its way: only the card itself takes clicks. */
+.empty-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  pointer-events: none;
+}
+
+.empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  width: min(380px, 100%);
+  padding: var(--space-6);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-2);
+  text-align: center;
+  pointer-events: auto;
+}
+
+.empty-card h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.empty-card p {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.empty-card-secondary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.empty-card .empty-card-hint {
+  font-size: var(--text-sm);
 }
 
 .about-title {

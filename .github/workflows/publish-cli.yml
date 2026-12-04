@@ -1,0 +1,61 @@
+name: Publish CLI
+
+# Publishes the opsdraw CLI to npm with provenance, through npm trusted publishing. Run it by
+# pushing a tag like cli-v0.2.0, or manually from the Actions tab with "dry run" on to build, test
+# and pack without publishing anything.
+#
+# One-time setup on npmjs.com: add this repository and workflow file as a trusted publisher of
+# the opsdraw package. No npm token is stored in the repository.
+on:
+  push:
+    tags: ['cli-v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build, test and pack only; publish nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write # npm provenance through GitHub OIDC
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or newer.
+      - run: npm install -g npm@latest && npm --version
+      - run: npm ci
+      - run: npm run build -w opsdraw
+      - run: npm run test -w opsdraw
+
+      - name: Check that the tag matches package.json
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          pkg=$(node -p "require('./packages/cli/package.json').version")
+          echo "package.json=$pkg tag=$REF_NAME"
+          [ "cli-v$pkg" = "$REF_NAME" ] || { echo "tag $REF_NAME does not match version $pkg"; exit 1; }
+
+      - name: Check that the packed CLI runs
+        shell: bash
+        run: |
+          npm pack -w opsdraw --pack-destination "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/try" && cd "$RUNNER_TEMP/try"
+          npm init -y > /dev/null
+          npm install "$RUNNER_TEMP"/opsdraw-*.tgz
+          npx opsdraw --help | head -5
+          npx opsdraw validate "$GITHUB_WORKSPACE/examples/"*.mmd
+
+      - name: Publish to npm
+        if: ${{ github.event_name == 'push' || !inputs.dry_run }}
+        run: npm publish -w opsdraw --provenance --access public
