@@ -8,6 +8,11 @@ versioned separately on npm (`mcp-v*` tags publish the server).
 
 ### Added
 
+- App: Find in diagram (Ctrl+F, ⌘F on macOS, or View › Find…) opens a search box over the
+  canvas that matches node ids, labels and connection labels, case- and accent-insensitively.
+  Enter selects and centres the first match and then the next one ("2 of 5"), Shift+Enter the
+  previous; Escape closes it and keeps the selection. The command palette also lists nodes and
+  groups under "Go to". (#7)
 - App: a context menu on the canvas (right-click, Shift+F10 or the Menu key). Nodes and
   selections get Edit label, Change icon…, Color, Move to group, Duplicate, Delete and Reveal in
   code; connections get Edit label, Arrows, Reverse, Delete and Reveal in code; the empty canvas

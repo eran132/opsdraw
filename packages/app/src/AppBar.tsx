@@ -35,6 +35,7 @@ interface Props {
   onLayout(direction: LayoutDirection): void;
   onIconPacks(): void;
   onCommands(): void;
+  onFind(): void;
   onAbout(): void;
 }
 
@@ -117,6 +118,14 @@ export function AppBar(p: Props) {
         <MenuButton
           label={t('panes.menu')}
           entries={[
+            {
+              id: 'find',
+              label: t('find.menu'),
+              icon: 'search',
+              shortcut: shortcut('Ctrl+F'),
+              onSelect: p.onFind,
+            },
+            { type: 'separator', id: 'sep-find' },
             ...PANE_IDS.map((id) => ({
               type: 'checkbox' as const,
               id,
