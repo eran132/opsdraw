@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="828" height="426" viewBox="0 0 828 426" role="img" aria-labelledby="opsdraw-title opsdraw-desc">
+<title id="opsdraw-title">Tiers</title>
+<desc id="opsdraw-desc">5 services, 2 groups, 3 connections</desc>
+<metadata id="opsdraw-source" data-format="mermaid">---
+title: Tiers
+---
+architecture-beta
+
+  group apps(server)[App tier]
+  group data(database)[Data tier]
+
+  service web(server)[Web] in apps
+  service worker(server)[Worker] in apps
+  service db(database)[Postgres] in data
+  service cache(disk)[Cache] in data
+  service cdn(cloud)[CDN]
+
+  cdn:R --&gt; L:web
+  web:B --&gt; T:db
+  worker:B --&gt; T:cache
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos apps 160 0 280 160
+  %% @pos data 160 220 280 160
+  %% @pos web 24 48
+  %% @pos worker 152 48
+  %% @pos db 24 48
+  %% @pos cache 152 48
+  %% @pos cdn 0 40
+  %% @style data fill=orange stroke=orange
+  %% @z apps 1
+  %% @z cdn 2
+</metadata>
+<style>svg{--bg:#12151b;--text:#e4e7ec;--muted:#98a2b3;--node:#222833;--border:#3a4250;--group-bg:rgba(91,141,239,0.08);--group-border:#4b5f8a;--edge:#98a2b3;--label-bg:#12151b;}.bg{fill:var(--bg)}.node{fill:var(--node);stroke:var(--border)}.group{fill:var(--group-bg);stroke:var(--group-border);stroke-dasharray:6 4}.junction{fill:var(--muted)}.edge{fill:none;stroke:var(--edge);stroke-width:1.5}.arrow{fill:var(--edge)}.icon{color:var(--text)}.label,.group-label,.edge-label,.legend-label,.legend-title{fill:var(--text);font-family:system-ui,-apple-system,'Segoe UI','Noto Sans','Noto Sans Hebrew','Noto Sans Arabic',sans-serif}.label,.legend-label{font-size:11px}.group-label,.legend-title{font-size:12px;font-weight:600}.edge-label{font-size:10px}.edge-label-bg{fill:var(--label-bg)}.legend{fill:var(--bg);stroke:var(--border)}svg{--plate:#1f2633;}.block{fill:var(--node);stroke:var(--border);stroke-linejoin:round}.plate{fill:var(--plate);stroke:var(--group-border);stroke-linejoin:round}.post{fill:var(--muted)}.shade-l{fill:#000;fill-opacity:.15}.shade-r{fill:#000;fill-opacity:.3}.iso-text{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}</style>
+<defs><marker id="opsdraw-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>
+<rect class="bg" width="100%" height="100%"/>
+<g transform="translate(364 72)">
+<g data-id="apps">
+<path class="plate" d="M-220 92 L-60 172 L-60 180 L-220 100Z"/>
+<path class="shade-l" d="M-220 92 L-60 172 L-60 180 L-220 100Z"/>
+<path class="plate" d="M-60 172 L220 32 L220 40 L-60 180Z"/>
+<path class="shade-r" d="M-60 172 L220 32 L220 40 L-60 180Z"/>
+<path class="plate" d="M60 -48 L220 32 L-60 172 L-220 92Z"/>
+<g transform="matrix(1 0.5 -1 0.5 -215 89.5)"><g class="icon" transform="translate(10 -13) scale(0.6667000000000001)"><path d="M2 2h20v20H2z" fill="currentColor"/></g><text x="32" y="0" class="group-label" text-anchor="start">App tier</text></g>
+</g>
+<path class="edge" d="M116 60 L132 68"/>
+<g data-id="worker">
+<path class="block" d="M-20 16 L68 60 L68 84 L-20 40Z"/>
+<path class="shade-l" d="M-20 16 L68 60 L68 84 L-20 40Z"/>
+<path class="block" d="M68 60 L164 12 L164 36 L68 84Z"/>
+<path class="shade-r" d="M68 60 L164 12 L164 36 L68 84Z"/>
+<path class="block" d="M76 -32 L164 12 L68 60 L-20 16Z"/>
+<g transform="matrix(1 0.5 -1 0.5 0 -72)"><g class="icon" transform="translate(102 30) scale(1.6667)"><path d="M2 2h20v20H2z" fill="currentColor"/></g></g>
+</g>
+<path class="edge" d="M132 68 L182 93"/>
+<path class="edge" d="M-12 124 L4 132"/>
+<g data-id="web">
+<path class="block" d="M-148 80 L-60 124 L-60 148 L-148 104Z"/>
+<path class="shade-l" d="M-148 80 L-60 124 L-60 148 L-148 104Z"/>
+<path class="block" d="M-60 124 L36 76 L36 100 L-60 148Z"/>
+<path class="shade-r" d="M-60 124 L36 76 L36 100 L-60 148Z"/>
+<path class="block" d="M-52 32 L36 76 L-60 124 L-148 80Z"/>
+<g transform="matrix(1 0.5 -1 0.5 0 -72)"><g class="icon" transform="translate(102 158) scale(1.6667)"><path d="M2 2h20v20H2z" fill="currentColor"/></g></g>
+</g>
+<path class="edge" d="M-104 94 L-104 126" marker-end="url(#opsdraw-arrow)"/>
+<path class="edge" d="M-120 102 L-104 94"/>
+<path class="edge" d="M-156 112 L-148 116"/>
+<path class="edge" d="M-148 116 L-120 102"/>
+<path class="edge" d="M4 132 L54 157"/>
+<path class="edge" d="M-184 126 L-156 112"/>
+<path class="edge" d="M-200 134 L-184 126"/>
+<g data-id="cdn">
+<path class="block" d="M-340 136 L-252 180 L-252 204 L-340 160Z"/>
+<path class="shade-l" d="M-340 136 L-252 180 L-252 204 L-340 160Z"/>
+<path class="block" d="M-252 180 L-156 132 L-156 156 L-252 204Z"/>
+<path class="shade-r" d="M-252 180 L-156 132 L-156 156 L-252 204Z"/>
+<path class="block" d="M-244 88 L-156 132 L-252 180 L-340 136Z"/>
+<g transform="matrix(1 0.5 -1 0.5 0 -104)"><rect x="94" y="342" width="40" height="40" rx="4" fill="none" stroke="currentColor" stroke-dasharray="3 2" class="icon"/></g>
+</g>
+<g data-id="data">
+<path class="plate" d="M0 242 L160 322 L160 330 L0 250Z" style="stroke:#fb923c"/>
+<path d="M0 242 L160 322 L160 330 L0 250Z" style="fill:rgba(251,146,60,0.16)"/>
+<path class="shade-l" d="M0 242 L160 322 L160 330 L0 250Z"/>
+<path class="plate" d="M160 322 L440 182 L440 190 L160 330Z" style="stroke:#fb923c"/>
+<path d="M160 322 L440 182 L440 190 L160 330Z" style="fill:rgba(251,146,60,0.16)"/>
+<path class="shade-r" d="M160 322 L440 182 L440 190 L160 330Z"/>
+<path class="plate" d="M280 102 L440 182 L160 322 L0 242Z" style="stroke:#fb923c"/>
+<path d="M280 102 L440 182 L160 322 L0 242Z" style="fill:rgba(251,146,60,0.16)"/>
+<g transform="matrix(1 0.5 -1 0.5 5 239.5)"><g class="icon" transform="translate(10 -13) scale(0.6667000000000001)"><ellipse cx="12" cy="6" rx="9" ry="3"/></g><text x="32" y="0" class="group-label" text-anchor="start">Data tier</text></g>
+</g>
+<path class="edge" d="M182 93 L232 118"/>
+<path class="edge" d="M248 126 L248 166" marker-end="url(#opsdraw-arrow)"/>
+<path class="edge" d="M232 118 L248 126"/>
+<path class="edge" d="M54 157 L104 182"/>
+<path class="edge" d="M120 190 L120 230" marker-end="url(#opsdraw-arrow)"/>
+<path class="edge" d="M104 182 L120 190"/>
+<g data-id="cache">
+<path class="block" d="M200 166 L288 210 L288 234 L200 190Z"/>
+<path class="shade-l" d="M200 166 L288 210 L288 234 L200 190Z"/>
+<path class="block" d="M288 210 L384 162 L384 186 L288 234Z"/>
+<path class="shade-r" d="M288 210 L384 162 L384 186 L288 234Z"/>
+<path class="block" d="M296 118 L384 162 L288 210 L200 166Z"/>
+<g transform="matrix(1 0.5 -1 0.5 0 -32)"><rect x="322" y="30" width="40" height="40" rx="4" fill="none" stroke="currentColor" stroke-dasharray="3 2" class="icon"/></g>
+</g>
+<g data-id="db">
+<path class="block" d="M72 230 L160 274 L160 298 L72 254Z"/>
+<path class="shade-l" d="M72 230 L160 274 L160 298 L72 254Z"/>
+<path class="block" d="M160 274 L256 226 L256 250 L160 298Z"/>
+<path class="shade-r" d="M160 274 L256 226 L256 250 L160 298Z"/>
+<path class="block" d="M168 182 L256 226 L160 274 L72 230Z"/>
+<g transform="matrix(1 0.5 -1 0.5 0 -32)"><g class="icon" transform="translate(322 158) scale(1.6667)"><ellipse cx="12" cy="6" rx="9" ry="3"/></g></g>
+</g>
+<text x="-60" y="164" class="label iso-text" text-anchor="middle">Web</text>
+<text x="68" y="100" class="label iso-text" text-anchor="middle">Worker</text>
+<text x="160" y="314" class="label iso-text" text-anchor="middle">Postgres</text>
+<text x="288" y="250" class="label iso-text" text-anchor="middle">Cache</text>
+<text x="-252" y="220" class="label iso-text" text-anchor="middle">CDN</text>
+</g></svg>

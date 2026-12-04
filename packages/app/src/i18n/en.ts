@@ -8,6 +8,8 @@ const en = {
     importIac: 'Import infrastructure…',
     exportSvg: 'Export SVG',
     exportPng: 'Export PNG',
+    exportIsoSvg: 'Isometric SVG',
+    exportIsoPng: 'Isometric PNG',
     layoutRight: 'Auto layout →',
     layoutDown: 'Auto layout ↓',
     iconPacks: 'Icon packs…',

@@ -10,6 +10,8 @@ const ja: Messages = {
     importIac: 'インフラをインポート…',
     exportSvg: 'SVG をエクスポート',
     exportPng: 'PNG をエクスポート',
+    exportIsoSvg: '等角投影 SVG',
+    exportIsoPng: '等角投影 PNG',
     layoutRight: '自動レイアウト →',
     layoutDown: '自動レイアウト ↓',
     iconPacks: 'アイコンパック…',

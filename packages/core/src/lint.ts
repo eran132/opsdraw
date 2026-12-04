@@ -4,8 +4,8 @@ import { GENERIC_CATALOG, MERMAID_BUILTIN_ICONS, parseIconRef } from './icons';
 /**
  * Lint checks for diagrams that parse fine but will render badly or not as intended:
  * icons that other Mermaid renderers can't draw, edges sharing a node side or spanning more than
- * one step of stock Mermaid's layout grid, unknown icons and leftovers such as empty groups or
- * unconnected services.
+ * one step of stock Mermaid's layout grid, unknown icons and leftovers such as empty groups,
+ * unconnected services or `%% @z` tiers of nodes that don't exist.
  */
 
 export interface LintIssue {
@@ -90,6 +90,19 @@ function declarationLines(source: string): Map<string, number> {
     .forEach((l, i) => {
       const m = /^\s*(?:service|group|junction)\s+([A-Za-z_][\w-]*)/.exec(l);
       if (m && !out.has(m[1]!)) out.set(m[1]!, i + 1);
+    });
+  return out;
+}
+
+/** Line numbers of `%% @z` lines in Mermaid source, by id (the last one wins, like the parser). */
+function tierLines(source: string): Map<string, number> {
+  const out = new Map<string, number>();
+  source
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .forEach((l, i) => {
+      const m = /^\s*%%\s*@z\s+([A-Za-z_][\w-]*)/.exec(l);
+      if (m) out.set(m[1]!, i + 1);
     });
   return out;
 }
@@ -251,6 +264,21 @@ export function lintDiagram(diagram: Diagram, options: LintOptions = {}): LintIs
         });
       }
     }
+  }
+
+  // `%% @z` lines are kept for unknown ids (a typo, or a node that was removed): the tier does nothing.
+  const ids = new Set(diagram.nodes.map((n) => n.id));
+  const zLines = options.source ? tierLines(options.source) : new Map<string, number>();
+  for (const id of Object.keys(diagram.tiers ?? {})) {
+    if (ids.has(id)) continue;
+    const line = zLines.get(id);
+    issues.push({
+      severity: 'warning',
+      code: 'unknown-z',
+      message: `"%% @z ${id}" names a node that does not exist; remove the line or fix the id`,
+      nodeId: id,
+      ...(line === undefined ? {} : { line }),
+    });
   }
 
   return issues;

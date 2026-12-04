@@ -34,7 +34,9 @@ your machine.
 - **Exports that match the canvas.** SVG and PNG exports are drawn from your layout (not
   re-laid-out by Mermaid), use plain text that works in Inkscape, Confluence and other viewers,
   follow light/dark mode, and embed the diagram source, so an exported image can be reopened and
-  edited.
+  edited. **Export → Isometric SVG/PNG** (or `opsdraw export --iso`) draws the same layout in
+  2.5D, with groups as plates and services as blocks; `%% @z <id> <n>` lifts a node or group by
+  whole tiers.
 - **MCP server.** `opsdraw-mcp` lets Claude and other MCP clients create and edit diagrams and
   import infrastructure code. The app picks up those edits live in the file you have open.
 - **Icons without legal trouble.** A vendor-neutral icon set (Lucide) is built in. Official AWS,
@@ -173,6 +175,14 @@ No install needed; npm runs it on demand:
 
 ```bash
 npx opsdraw import infra --recursive -o docs/architecture.mmd
+```
+
+Export an SVG from the stored layout, flat or isometric (`--angle 0|90|180|270` picks the corner
+it is seen from):
+
+```bash
+npx opsdraw export docs/architecture.mmd -o docs/architecture.svg
+npx opsdraw export docs/architecture.mmd -o docs/architecture-iso.svg --iso --angle 90
 ```
 
 Or install it globally with `npm install -g opsdraw`. See [packages/cli/README.md](packages/cli/README.md).

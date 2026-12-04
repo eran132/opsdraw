@@ -2,12 +2,21 @@
 
 All notable changes to OpsDraw. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions are those of the desktop app and the git tags. The `opsdraw` CLI and `opsdraw-mcp` server are
-versioned separately on npm (`mcp-v*` tags publish the server).
+versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the server).
 
 ## Unreleased
 
 ### Added
 
+- Isometric export: `renderIsometricSvg` in core, `opsdraw export --iso [--angle 0|90|180|270]`
+  in the CLI, and **Export → Isometric SVG / Isometric PNG** in the app (also in the command
+  palette). Groups are drawn as plates, nested groups stand on their parents, services are blocks
+  with the icon on the top face, and edges follow their 2D routes. Like the flat export, the
+  file embeds the diagram source and reopens as the diagram.
+- `%% @z <id> <n>` lines raise a node, or a group with its contents, by whole tiers (-8 to 8,
+  relative to the parent) in the isometric view. They are presentation like `@pos` and `@style`:
+  re-imports and the git merge driver keep them, and `opsdraw validate` warns about ids that don't
+  exist (`unknown-z`).
 - App: a context menu on the canvas (right-click, Shift+F10 or the Menu key). Nodes and
   selections get Edit label, Change icon…, Color, Move to group, Duplicate, Delete and Reveal in
   code; connections get Edit label, Arrows, Reverse, Delete and Reveal in code; the empty canvas

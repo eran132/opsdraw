@@ -14,9 +14,17 @@ import {
   nodeChanges,
   parseArchitecture,
   renderDiagramSvg,
+  renderIsometricSvg,
   serializeArchitecture,
 } from '@opsdraw/core';
-import type { Diagram, LayoutDirection, ParseError, StructuralDiff, Theme } from '@opsdraw/core';
+import type {
+  Diagram,
+  IsoAngle,
+  LayoutDirection,
+  ParseError,
+  StructuralDiff,
+  Theme,
+} from '@opsdraw/core';
 import { UsageError, parseArgs } from './args';
 import type { OptionsSpec } from './args';
 import { collectIacFiles, displayPath } from './collect';
@@ -40,6 +48,7 @@ const HELP = `opsdraw - architecture diagrams as code (Mermaid architecture-beta
 Usage:
   opsdraw import <path...> -o <out.mmd> [options]
   opsdraw export <in.mmd> -o <out.svg> [--theme light|dark|auto] [--legend]
+                 [--iso [--angle 0|90|180|270]]
   opsdraw validate <file.mmd...> [--strict]
   opsdraw diff <old.mmd> <new.mmd>
   opsdraw merge-driver <base> <ours> <theirs> [<path>]
@@ -51,8 +60,8 @@ Commands:
   import    Build a diagram from Terraform, CloudFormation, Kubernetes, Compose, cluster
             configs, Ansible inventories and Nomad jobs. If <out.mmd> exists, its hand-made
             layout is kept and only new nodes are laid out. --check verifies instead of writing.
-  export    Render a diagram to SVG using its stored layout. PNG is not supported in the CLI
-            yet (use the OpsDraw app for PNG).
+  export    Render a diagram to SVG using its stored layout, flat or isometric (--iso).
+            PNG is not supported in the CLI yet (use the OpsDraw app for PNG).
   validate  Parse diagrams and report problems as file:line: message, plus lint warnings
             (edges sharing a node side, unknown icons, ...). --strict fails on warnings.
   diff      Print the structural differences between two diagrams, plus moved nodes.
@@ -87,6 +96,7 @@ Options:
 `;
 
 const EXPORT_HELP = `Usage: opsdraw export <in.mmd> -o <out.svg> [--theme light|dark|auto] [--legend]
+                      [--iso [--angle 0|90|180|270]]
 
 Renders the diagram with its stored layout (nodes without a position are laid out first).
 Mermaid built-in and lucide: icons are drawn; other icon packs (aws:, azure:, ...) are not
@@ -96,6 +106,9 @@ Options:
   -o, --output <file>   SVG file to write. Required.
       --theme <theme>   light (default), dark, or auto (follows prefers-color-scheme).
       --legend          Add a legend of the icons and %% @style colors used.
+      --iso             Draw an isometric (2.5D) view: groups as plates, services as
+                        blocks, raised by %% @z <id> <tier> lines.
+      --angle <deg>     Isometric view angle: 0 (default), 90, 180 or 270. Needs --iso.
   -h, --help            Show this help.
 `;
 
@@ -107,6 +120,7 @@ linted, printed as file[:line]: <warning|info> [code] message:
   port-conflict   warning  more than one edge on the same side of a node (Mermaid allows one)
   multi-hop-edge  warning  edge whose ends are 2+ steps apart on the grid GitHub's Mermaid derives
                            from edge sides (it ignores @pos); add a junction or change sides
+  unknown-z       warning  %% @z line for a node that doesn't exist
   unknown-icon    warning  built-in or lucide: icon that doesn't exist, with suggestions
   github-icons    info     icons GitHub/GitLab can't draw; export an SVG or use built-ins
   empty-group     info     group with nothing inside
@@ -298,6 +312,8 @@ async function cmdExport(argv: string[], io: Io): Promise<number> {
     output: { type: 'string', short: 'o' },
     theme: { type: 'string', choices: ['light', 'dark', 'auto'] },
     legend: { type: 'boolean' },
+    iso: { type: 'boolean' },
+    angle: { type: 'string', choices: ['0', '90', '180', '270'] },
   });
   if (options.help) {
     io.stdout(EXPORT_HELP);
@@ -310,6 +326,8 @@ async function cmdExport(argv: string[], io: Io): Promise<number> {
   if (ext === '.png')
     throw new UsageError('PNG export is not supported in the CLI yet; export SVG instead');
   if (ext !== '.svg') throw new UsageError('The output must end in .svg');
+  const iso = options.iso === true;
+  if (options.angle !== undefined && !iso) throw new UsageError('--angle needs --iso');
 
   const inAbs = path.resolve(io.cwd, positionals[0]!);
   const inName = displayPath(io.cwd, inAbs);
@@ -329,11 +347,17 @@ async function cmdExport(argv: string[], io: Io): Promise<number> {
         });
 
   const icons = createIconResolver();
-  const svg = renderDiagramSvg(laidOut, {
+  const svgOptions = {
     resolveIcon: icons.resolve,
     theme: (options.theme as Theme | undefined) ?? 'light',
     legend: options.legend === true,
-  });
+  };
+  const svg = iso
+    ? renderIsometricSvg(laidOut, {
+        ...svgOptions,
+        angle: Number(options.angle ?? 0) as IsoAngle,
+      })
+    : renderDiagramSvg(laidOut, svgOptions);
   const outAbs = path.resolve(io.cwd, output);
   await writeFile(outAbs, svg);
   io.stdout(`Wrote ${displayPath(io.cwd, outAbs)} (${diagram.nodes.length} nodes)\n`);

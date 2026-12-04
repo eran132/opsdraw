@@ -10,6 +10,8 @@ const es: Messages = {
     importIac: 'Importar infraestructura…',
     exportSvg: 'Exportar SVG',
     exportPng: 'Exportar PNG',
+    exportIsoSvg: 'SVG isométrico',
+    exportIsoPng: 'PNG isométrico',
     layoutRight: 'Diseño automático →',
     layoutDown: 'Diseño automático ↓',
     iconPacks: 'Paquetes de iconos…',
