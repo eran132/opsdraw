@@ -134,6 +134,13 @@ const ar: Messages = {
     githubIcons:
       'لا يعرض GitHub وGitLab إلا الأيقونات المضمّنة (cloud وdatabase وdisk وinternet وserver)، وتظهر الأيقونات الأخرى هناك كعناصر نائبة. لمشاركة الرسم كما تراه، أضف ملف SVG مُصدَّرًا بجانب هذا الملف.',
     useBuiltins: 'استخدام الأيقونات المضمّنة حيثما أمكن',
+    asGitHub: 'كما يعرضه GitHub',
+    asGitHubHint:
+      'ارسم هذه المعاينة بـ Mermaid القياسي كما يفعل GitHub وGitLab: الأيقونات المدمجة الخمس فقط، دون حزم أيقونات',
+    asGitHubReplaced_one: 'لا يستطيع GitHub رسم أيقونة واحدة في هذا المخطط؛ تظهر كعلامة استفهام.',
+    asGitHubReplaced_other:
+      'لا يستطيع GitHub رسم {{count}} أيقونات في هذا المخطط؛ تظهر كعلامات استفهام.',
+    asGitHubAllDrawn: 'يرسم GitHub كل الأيقونات في هذا المخطط.',
   },
   /** Palette names of the curated icons (GENERIC_CATALOG in core), by icon name. */
   icons: {
