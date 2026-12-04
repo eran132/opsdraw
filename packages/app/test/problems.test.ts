@@ -22,6 +22,7 @@ describe('categoryOf', () => {
   it('puts Mermaid-compatibility rules under GitHub', () => {
     expect(categoryOf('github-icons')).toBe('github');
     expect(categoryOf('port-conflict')).toBe('github');
+    expect(categoryOf('multi-hop-edge')).toBe('github');
     // Future rules named github-* join without a table change.
     expect(categoryOf('github-ids')).toBe('github');
   });

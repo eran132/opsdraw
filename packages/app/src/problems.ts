@@ -37,7 +37,12 @@ export interface Problem {
  * Lint rules that are about Mermaid compatibility, shown under "GitHub". New rules join by id
  * here; any rule whose id starts with `github-` joins on its own.
  */
-export const GITHUB_RULES: ReadonlySet<string> = new Set(['github-icons', 'port-conflict']);
+export const GITHUB_RULES: ReadonlySet<string> = new Set([
+  'github-icons',
+  'port-conflict',
+  // Edges spanning two or more steps of stock Mermaid's grid.
+  'multi-hop-edge',
+]);
 
 export const categoryOf = (code: string | undefined): ProblemCategory =>
   code && (GITHUB_RULES.has(code) || code.startsWith('github-')) ? 'github' : 'diagram';
