@@ -1015,8 +1015,9 @@ test.describe('auto layout of a large diagram', () => {
     await expect(down).toBeEnabled();
     await expect(notice(page)).toContainText('Auto layout applied');
     await expect(notice(page).getByRole('button', { name: 'Undo' })).toBeVisible();
+    // The editor takes the new text a frame after the notice shows.
+    await expect.poll(() => editorDoc(page)).toMatch(/%% @pos s499 -?\d+ -?\d+\n/);
     const laid = await editorDoc(page);
-    expect(laid).toMatch(/%% @pos s499 -?\d+ -?\d+\n/);
     // Nothing was queued behind it.
     await page.waitForTimeout(1500);
     await expect(busy(page)).toHaveCount(0);
