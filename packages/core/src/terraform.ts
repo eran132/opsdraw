@@ -281,6 +281,16 @@ export function parseTerraformWithWarnings(
 
   const diagram = emptyDiagram();
   const ids = new Map<string, string>();
+  /** The reverse of `ids`. */
+  const keyOfId = new Map<string, string>();
+  const taken = new Set<string>();
+  const assign = (key: string, base: string) => {
+    const id = makeId(base, taken);
+    ids.set(key, id);
+    keyOfId.set(id, key);
+    taken.add(id);
+    return id;
+  };
   const nameCounts = new Map<string, number>();
   const scopedName = (b: Block) => `${b.scope ?? ''}|${b.name}`;
   for (const b of kept) nameCounts.set(scopedName(b), (nameCounts.get(scopedName(b)) ?? 0) + 1);
@@ -290,7 +300,7 @@ export function parseTerraformWithWarnings(
     // Short ids when names are unique; type-qualified when two resources share a name.
     const own = nameCounts.get(scopedName(b)) === 1 ? b.name : `${b.type}_${b.name}`;
     const owner = b.module ? byKey.get(b.module)?.name : undefined;
-    ids.set(b.key, makeId(owner ? `${owner}_${own}` : own, ids.values()));
+    assign(b.key, owner ? `${owner}_${own}` : own);
   }
 
   const nodeOf = new Map<string, ArchNode>();
@@ -337,8 +347,7 @@ export function parseTerraformWithWarnings(
       const poolName = /^\s*name\s*=\s*"([^"$]+)"/m.exec(pool)?.[1];
       if (!poolName) continue;
       const key = `${b.key}#${poolName}`;
-      const id = makeId(`${b.name}_${poolName}`, ids.values());
-      ids.set(key, id);
+      const id = assign(key, `${b.name}_${poolName}`);
       const node: ArchNode = {
         id,
         kind: 'service',
@@ -376,7 +385,7 @@ export function parseTerraformWithWarnings(
     for (const r of refs) {
       if (/secgroup|security_group|firewall/.test(byKey.get(r)!.type)) continue;
       const node = nodeOf.get(r);
-      const current = node?.parent && [...ids].find(([, id]) => id === node.parent)?.[0];
+      const current = node?.parent && keyOfId.get(node.parent);
       if (node && node.kind === 'service' && (!current || rank(current) >= 2))
         node.parent = ids.get(groups[0]!);
     }
@@ -421,7 +430,6 @@ export function parseTerraformWithWarnings(
    * the cluster or host inside that datacenter when every VM in it runs there.
    */
   function refineGroups() {
-    const keyOfId = new Map([...ids].map(([k, id]) => [id, k]));
     const parentKey = (key: string) => {
       const p = nodeOf.get(key)?.parent;
       return p ? keyOfId.get(p) : undefined;

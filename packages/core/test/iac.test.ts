@@ -9,6 +9,7 @@ import {
   parseCloudFormation,
   parseCompose,
   parseKubernetes,
+  parseTerraform,
   serializeArchitecture,
 } from '../src';
 
@@ -444,5 +445,36 @@ describe('iac detection: stays linear on hostile input', () => {
     expect(normalizeResourceType('AWS::RDS::DBInstance')).toBe(
       'aws_rds_dbinstance aws_rds_db_instance',
     );
+  });
+});
+
+describe('id assignment stays linear in the number of resources', () => {
+  const n = 20_000;
+  const expectUnique = (d: Diagram) => {
+    expect(d.nodes).toHaveLength(n);
+    expect(new Set(d.nodes.map((x) => x.id)).size).toBe(n);
+  };
+
+  it('terraform', () => {
+    const content = Array.from(
+      { length: n },
+      (_, i) => `resource "aws_instance" "i${i}" {
+  ami = "x"
+}
+`,
+    ).join('');
+    const start = performance.now();
+    expectUnique(parseTerraform([{ path: 'main.tf', content }]));
+    expect(performance.now() - start).toBeLessThan(3_000);
+  });
+
+  it('cloudformation', () => {
+    const Resources = Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [`I${i}`, { Type: 'AWS::EC2::Instance' }]),
+    );
+    const content = JSON.stringify({ AWSTemplateFormatVersion: '2010-09-09', Resources });
+    const start = performance.now();
+    expectUnique(parseCloudFormation([{ path: 'template.json', content }]));
+    expect(performance.now() - start).toBeLessThan(3_000);
   });
 });
