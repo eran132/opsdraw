@@ -54,7 +54,7 @@ jobs:
           npm init -y > /dev/null
           npm install "$RUNNER_TEMP"/opsdraw-*.tgz
           npx opsdraw --help | head -5
-          npx opsdraw validate "$GITHUB_WORKSPACE/examples/"*.mmd
+          npx opsdraw validate "$GITHUB_WORKSPACE/examples/"*.mmd "$GITHUB_WORKSPACE/examples/imported/"*.mmd
 
       - name: Publish to npm
         if: ${{ github.event_name == 'push' || !inputs.dry_run }}

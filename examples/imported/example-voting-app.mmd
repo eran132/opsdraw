@@ -1,0 +1,33 @@
+---
+title: Docker example voting app (Compose)
+---
+architecture-beta
+
+  group front-tier(lucide:network)[front-tier]
+  group back-tier(lucide:network)[back-tier]
+
+  service vote(lucide:container)[vote] in front-tier
+  service result(lucide:container)[result] in front-tier
+  service worker(lucide:container)[worker] in back-tier
+  service redis(lucide:zap)[redis] in back-tier
+  service db(database)[db] in back-tier
+  service seed(lucide:container)[seed] in front-tier
+
+  vote:R --> L:redis
+  result:R --> L:db
+  worker:T --> B:redis
+  worker:R --> T:db
+  seed:R --> L:vote
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos front-tier 12 12 260 260
+  %% @pos back-tier 354 12 260 314
+  %% @pos vote 140 40
+  %% @pos result 140 148
+  %% @pos worker 24 148
+  %% @pos redis 140 40
+  %% @pos db 140 202
+  %% @pos seed 24 40
+  %% @route result db 287,204 287,258
+  %% @route worker db 542,204
+  %% @route worker redis 426,150 542,150

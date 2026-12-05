@@ -1,0 +1,27 @@
+---
+title: ECS Fargate public VPC (CloudFormation)
+---
+architecture-beta
+
+  group vpc(lucide:network)[VPC]
+  group public_subnet_one(lucide:network)[PublicSubnetOne] in vpc
+  group public_subnet_two(lucide:network)[PublicSubnetTwo] in vpc
+
+  service internet_gateway(internet)[InternetGateway]
+  service ecs_cluster(lucide:boxes)[ECSCluster]
+  service fargate_container_security_group(lucide:shield)[FargateContainerSecurityGroup] in vpc
+  service public_load_balancer_sg(lucide:shield)[PublicLoadBalancerSG] in vpc
+  service public_load_balancer(lucide:split)[PublicLoadBalancer] in public_subnet_one
+
+  public_load_balancer_sg:R --> L:fargate_container_security_group
+  public_load_balancer:R --> L:public_load_balancer_sg
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos vpc 12 148 472 364
+  %% @pos public_subnet_one 67 188 144 152
+  %% @pos public_subnet_two 24 40 192 128
+  %% @pos internet_gateway 200 560
+  %% @pos ecs_cluster 200 12
+  %% @pos fargate_container_security_group 352 228
+  %% @pos public_load_balancer_sg 236 228
+  %% @pos public_load_balancer 24 40

@@ -1,0 +1,61 @@
+---
+title: terraform-aws-modules EKS module (Terraform)
+---
+architecture-beta
+
+  service aws_eks_cluster_this(lucide:boxes)[this]
+  service aws_cloudwatch_log_group_this(lucide:activity)[this]
+  service aws_eks_access_entry_this(lucide:boxes)[this (for_each)]
+  service kms(lucide:package)[kms (module)]
+  service cluster(lucide:shield)[cluster]
+  service aws_eks_addon_this(lucide:boxes)[this (for_each)]
+  service before_compute(lucide:boxes)[before_compute (for_each)]
+  service aws_eks_identity_provider_config_this(lucide:boxes)[this (for_each)]
+  service node(lucide:shield)[node]
+  service fargate_profile(lucide:package)[fargate_profile (for_each) (module)]
+  service eks_managed_node_group(lucide:package)[eks_managed_node_group (for_each) (module)]
+  service self_managed_node_group(lucide:package)[self_managed_node_group (for_each) (module)]
+
+  junction aws_eks_cluster_this_hub
+  junction aws_eks_cluster_this_hub2
+
+  aws_eks_cluster_this_hub2:R --> L:kms
+  aws_eks_cluster_this:R --> L:aws_cloudwatch_log_group_this
+  aws_eks_access_entry_this:B --> T:aws_eks_cluster_this_hub
+  aws_eks_addon_this:R --> L:aws_eks_cluster_this_hub2
+  aws_eks_addon_this:L --> B:fargate_profile
+  aws_eks_addon_this:B --> L:eks_managed_node_group
+  aws_eks_addon_this:T --> B:self_managed_node_group
+  before_compute:R --> L:aws_eks_cluster_this_hub
+  aws_eks_identity_provider_config_this:T --> B:aws_eks_cluster_this_hub2
+  eks_managed_node_group:T --> B:aws_eks_cluster_this
+  self_managed_node_group:R --> T:aws_eks_cluster_this
+  aws_eks_cluster_this:L -- R:aws_eks_cluster_this_hub
+  aws_eks_cluster_this_hub:B -- T:aws_eks_cluster_this_hub2
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos aws_eks_cluster_this 358 238
+  %% @pos aws_cloudwatch_log_group_this 526 455
+  %% @pos aws_eks_access_entry_this 358 22
+  %% @pos kms 782 400
+  %% @pos cluster 22 438
+  %% @pos aws_eks_addon_this 22 292
+  %% @pos before_compute 358 130
+  %% @pos aws_eks_identity_provider_config_this 526 563
+  %% @pos node 22 76
+  %% @pos fargate_profile 190 76
+  %% @pos eks_managed_node_group 190 346
+  %% @pos self_managed_node_group 190 184
+  %% @pos aws_eks_cluster_this_hub 526 166
+  %% @pos aws_eks_cluster_this_hub2 694 436
+  %% @route aws_eks_access_entry_this aws_eks_cluster_this_hub 406,120 534,120
+  %% @route aws_eks_addon_this aws_eks_cluster_this_hub2 128,336 128,444
+  %% @route aws_eks_addon_this eks_managed_node_group 70,390
+  %% @route aws_eks_addon_this fargate_profile 12,336 12,174 238,174
+  %% @route aws_eks_addon_this self_managed_node_group 70,282 238,282
+  %% @route aws_eks_cluster_this aws_cloudwatch_log_group_this 464,282 464,499
+  %% @route aws_eks_cluster_this aws_eks_cluster_this_hub 296,282 296,12 632,12 632,174
+  %% @route aws_eks_cluster_this_hub aws_eks_cluster_this_hub2 534,426 702,426
+  %% @route aws_eks_identity_provider_config_this aws_eks_cluster_this_hub2 574,553 702,553
+  %% @route eks_managed_node_group aws_eks_cluster_this 238,336 406,336
+  %% @route self_managed_node_group aws_eks_cluster_this 406,228
