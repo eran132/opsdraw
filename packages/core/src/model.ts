@@ -123,8 +123,12 @@ const ICON_RE = /^[A-Za-z0-9_-]+(:[A-Za-z0-9_-]+)?$/;
 export const isValidIconRef = (ref: string): boolean => ICON_RE.test(ref);
 
 /** Turns arbitrary text into a valid, unused node id. Generated ids are lowercase. */
-export function makeId(base: string, taken: Iterable<string>): string {
-  const used = new Set(taken);
+/**
+ * A free id derived from `base`. Pass a `Set` when calling in a loop: other iterables are copied
+ * into one on every call.
+ */
+export function makeId(base: string, taken: Iterable<string> | ReadonlySet<string>): string {
+  const used = taken instanceof Set ? (taken as ReadonlySet<string>) : new Set(taken);
   let id = base
     .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')

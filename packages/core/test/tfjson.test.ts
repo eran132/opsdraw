@@ -243,4 +243,38 @@ describe('parseTerraformJson: stays linear on hostile input', () => {
     expect(d.nodes.length).toBeGreaterThan(0);
     expect(performance.now() - start).toBeLessThan(500);
   });
+
+  const nested = (depth: number) => {
+    const module = Array.from({ length: depth }, (_, i) => `module.m${i}`).join('.');
+    return state({ module, instances: [{}] });
+  };
+
+  it('drops resources nested in more than 32 modules', () => {
+    const start = performance.now();
+    expect(parseTerraformJson([nested(5_000)]).nodes).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(500);
+    const kept = parseTerraformJson([nested(32)]);
+    expect(kept.nodes.filter((n) => n.kind === 'group')).toHaveLength(32);
+    expect(kept.nodes.find((n) => n.label === 'm31')?.parent).toBe(
+      kept.nodes.find((n) => n.label === 'm30')?.id,
+    );
+  });
+
+  it('assigns ids to many resources in linear time', () => {
+    const resources = Array.from({ length: 20_000 }, (_, i) => ({
+      mode: 'managed',
+      type: 'aws_s3_bucket',
+      name: `b${i}`,
+      instances: [{}],
+    }));
+    const file = {
+      path: 'terraform.tfstate',
+      content: JSON.stringify({ version: 4, terraform_version: '1.6.0', resources }),
+    };
+    const start = performance.now();
+    const d = parseTerraformJson([file]);
+    expect(d.nodes).toHaveLength(20_000);
+    expect(new Set(d.nodes.map((n) => n.id)).size).toBe(20_000);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
 });

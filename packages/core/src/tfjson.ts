@@ -167,14 +167,12 @@ export function parseTerraformJson(files: IacFile[], options: TerraformJsonOptio
       else existing.values = { ...inst.values, ...existing.values };
       return;
     }
+    const parts = inst.module ? splitModules(inst.module) : [];
+    // Deeper nesting is not a real configuration, and every ancestor becomes a group.
+    if (parts.length > MAX_MODULE_DEPTH) return;
     instances.set(inst.address, { ...inst, valueRefs: new Set() });
-    if (inst.module) addModule(inst.module);
-  }
-
-  function addModule(address: string) {
     // `module.a.module.b["x"]` -> also `module.a`.
-    const parts = splitModules(address);
-    for (let i = 1; i <= parts.length; i++) modules.add(parts.slice(0, i).join('.'));
+    for (const m of ancestors(parts)) modules.add(m);
   }
 
   function readModule(mod: unknown, priorOnly: boolean, depth = 0) {
@@ -459,15 +457,17 @@ export function parseTerraformJson(files: IacFile[], options: TerraformJsonOptio
 
     // Ids: modules first, then resources (short names when unique).
     const ids = new Map<string, string>();
-    const taken = () => ids.values();
+    const takenIds = new Set<string>();
+    const assign = (key: string, base: string) => {
+      const id = makeId(base, takenIds);
+      ids.set(key, id);
+      takenIds.add(id);
+    };
     const usedModules = new Set<string>();
-    for (const i of keptInstances) if (i.module) addUsed(i.module);
-    function addUsed(m: string) {
-      const parts = splitModules(m);
-      for (let n = 1; n <= parts.length; n++) usedModules.add(parts.slice(0, n).join('.'));
-    }
+    for (const i of keptInstances)
+      if (i.module) for (const m of ancestors(splitModules(i.module))) usedModules.add(m);
     const moduleList = [...modules].filter((m) => usedModules.has(m)).sort();
-    for (const m of moduleList) ids.set(m, makeId(moduleLabel(m), taken()));
+    for (const m of moduleList) assign(m, moduleLabel(m));
     // Resources (not instances) sharing a name get qualified ids.
     const basesByName = new Map<string, Set<string>>();
     const firstOf = (key: string) => nodeInstances.get(key)![0]!;
@@ -481,7 +481,7 @@ export function parseTerraformJson(files: IacFile[], options: TerraformJsonOptio
       if (basesByName.get(i.name)!.size > 1)
         base = i.module ? `${moduleLabel(i.module)}_${i.name}` : `${i.type}_${i.name}`;
       if (options.expandInstances && i.index !== undefined) base = `${base}_${i.index}`;
-      ids.set(key, makeId(base, taken()));
+      assign(key, base);
     }
 
     // Parents: the most specific network-like container referenced, else the module group.
@@ -568,6 +568,16 @@ export function parseTerraformJson(files: IacFile[], options: TerraformJsonOptio
     }
     return diagram;
   }
+}
+
+/** Module nesting beyond this is dropped, like `readModule`'s `child_modules` limit. */
+const MAX_MODULE_DEPTH = 32;
+
+/** `["module.a", "module.b"]` -> `["module.a", "module.a.module.b"]`. */
+function ancestors(parts: string[]): string[] {
+  const out: string[] = [];
+  for (const p of parts) out.push(out.length ? `${out[out.length - 1]}.${p}` : p);
+  return out;
 }
 
 /** `module.a.module.b["x"]` -> [`module.a`, `module.b["x"]`]. */
