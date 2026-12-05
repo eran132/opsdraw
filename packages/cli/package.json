@@ -1,6 +1,6 @@
 {
   "name": "opsdraw",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Turn Terraform, OpenTofu, Kubernetes, Proxmox and other infrastructure code into Mermaid architecture diagrams, keep them in sync in CI, merge them in git and export SVG.",
   "keywords": [
     "architecture",

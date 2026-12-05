@@ -4,6 +4,30 @@ All notable changes to OpsDraw. The format follows [Keep a Changelog](https://ke
 versions are those of the desktop app and the git tags. The `opsdraw` CLI and `opsdraw-mcp` server are
 versioned separately on npm (`cli-v*` tags publish the CLI, `mcp-v*` tags the server).
 
+## 0.2.1 - 2026-12-05
+
+Desktop app 0.2.1, the `opsdraw` CLI 0.2.1 and `opsdraw-mcp` 0.1.2. No changes to the file format.
+
+### Fixed
+
+- Core: the importers no longer hang on crafted input. Regular expressions in the Ansible,
+  cluster config, Terraform and Terraform JSON importers and in file-type detection, which could
+  take seconds to minutes on a hostile file, now run in linear time (#42).
+- Core: Terraform, Terraform JSON (plan and state) and CloudFormation imports are linear in the
+  number of resources; 10,000 resources import in well under a second instead of about 7 s
+  (#45, #47). Resources nested in more than 32 Terraform modules are skipped, matching the
+  existing limit on nested `child_modules` (#45).
+- CLI and MCP server: a file is checked and read through one handle, so it can't be swapped
+  between the check and the read; the MCP server writes through a temp file with an
+  unpredictable name that must not already exist (#41).
+- App: `aria-keyshortcuts` names every backslash in a shortcut, not just the first (#41).
+
+### Added
+
+- `examples/imported/`: six diagrams generated from public sample projects (Docker's voting app,
+  an awesome-compose stack, Google's Online Boutique, the terraform-aws-modules EKS module and two
+  AWS CloudFormation samples), with their sources and licenses (#46).
+
 ## 0.2.0 - 2026-12-05
 
 ### Added
