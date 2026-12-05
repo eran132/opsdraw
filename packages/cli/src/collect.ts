@@ -39,9 +39,17 @@ export async function collectIacFiles(
     if (seen.has(abs)) return;
     seen.add(abs);
     if (files.length >= MAX_FILES) throw new Error(`More than ${MAX_FILES} files`);
-    const stat = await fs.stat(abs);
-    if (stat.size > MAX_FILE_BYTES) throw new Error(`${displayPath(cwd, abs)} is larger than 5 MB`);
-    files.push({ path: displayPath(cwd, abs), content: await fs.readFile(abs, 'utf8') });
+    // Size check and read go through one handle, so the file can't be swapped in between.
+    const handle = await fs.open(abs, 'r');
+    try {
+      const stat = await handle.stat();
+      if (stat.size > MAX_FILE_BYTES) {
+        throw new Error(`${displayPath(cwd, abs)} is larger than 5 MB`);
+      }
+      files.push({ path: displayPath(cwd, abs), content: await handle.readFile('utf8') });
+    } finally {
+      await handle.close();
+    }
   };
 
   const walk = async (dir: string) => {
