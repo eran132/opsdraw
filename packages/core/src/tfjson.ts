@@ -100,8 +100,11 @@ function groupIcon(type: string): string {
   return 'lucide:network';
 }
 
-/** Removes every `[...]` index: `module.a[0].aws_x.y["k"]` -> `module.a.aws_x.y`. */
-const stripIndexes = (address: string) => address.replace(/\[(?:"(?:[^"\\]|\\.)*"|[^\]]*)\]/g, '');
+/**
+ * Removes every `[...]` index: `module.a[0].aws_x.y["k"]` -> `module.a.aws_x.y`. An unquoted index
+ * can't contain `[`, so a run of unclosed `[` isn't rescanned to the end from each of them.
+ */
+const stripIndexes = (address: string) => address.replace(/\[(?:"(?:[^"\\]|\\.)*"|[^[\]]*)\]/g, '');
 
 const indexSuffix = (index: unknown): string =>
   typeof index === 'number'
@@ -570,7 +573,10 @@ export function parseTerraformJson(files: IacFile[], options: TerraformJsonOptio
 /** `module.a.module.b["x"]` -> [`module.a`, `module.b["x"]`]. */
 function splitModules(address: string): string[] {
   const out: string[] = [];
-  for (const m of address.matchAll(/module\.[A-Za-z_][\w-]*(?:\[(?:"(?:[^"\\]|\\.)*"|[^\]]*)\])?/g))
+  // As in stripIndexes, an unquoted index can't contain `[`.
+  for (const m of address.matchAll(
+    /module\.[A-Za-z_][\w-]*(?:\[(?:"(?:[^"\\]|\\.)*"|[^[\]]*)\])?/g,
+  ))
     out.push(m[0]);
   return out;
 }

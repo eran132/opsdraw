@@ -297,3 +297,28 @@ describe('Nomad job import', () => {
     );
   });
 });
+
+describe('Ansible inventory: stays linear on hostile input', () => {
+  it('expands a host pattern made of unclosed brackets', () => {
+    const pattern = `[${'[9'.repeat(30_000)}`;
+    const start = performance.now();
+    expect(expandHostPattern(pattern)).toEqual([pattern]);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it('reads host vars after a long word with no `=`', () => {
+    const content = `[web]\nweb1 ${'-'.repeat(30_000)} ansible_host=10.0.0.1\n`;
+    const start = performance.now();
+    const d = parseAnsibleInventory([{ path: 'hosts', content }]);
+    expect(byId(d).web1!.label).toBe('web1 (10.0.0.1)');
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it('strips a comment from a line of ` #` that never reaches the end', () => {
+    const content = `[web]\nweb1${' #'.repeat(30_000)}\rx\n`;
+    const start = performance.now();
+    const d = parseAnsibleInventory([{ path: 'hosts', content }]);
+    expect(byId(d).web1).toBeDefined();
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});

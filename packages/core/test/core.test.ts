@@ -139,7 +139,7 @@ describe('terraform import', () => {
     }
     resource "aws_instance" "web" {
       subnet_id = aws_subnet.private.id
-      tags = { Name = "web-\${var.env}" }
+      tags = { Name = "web-${'$'}{var.env}" }
     }
     resource "aws_db_instance" "db" { db_subnet_group_name = aws_subnet.private.id }
     resource "aws_sqs_queue" "jobs" {}

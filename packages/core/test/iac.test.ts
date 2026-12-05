@@ -4,6 +4,7 @@ import {
   detectIac,
   iconForResourceType,
   importIac,
+  normalizeResourceType,
   parseArchitecture,
   parseCloudFormation,
   parseCompose,
@@ -406,5 +407,42 @@ describe('iac detection and import', () => {
     const r = importIac([{ path: 'docker-compose.yml', content: COMPOSE }]);
     expect(r.kinds).toEqual(['compose']);
     expect(byId(r.diagram).api).toBeDefined();
+  });
+});
+
+describe('iac detection: stays linear on hostile input', () => {
+  const timed = (path: string, content: string) => {
+    const start = performance.now();
+    expect(detectIac(path, content)).toBeNull();
+    expect(performance.now() - start).toBeLessThan(500);
+  };
+
+  it('looks for a Nomad job in a file of blank lines', () => {
+    timed('x.hcl', '\n'.repeat(30_000));
+  });
+
+  it('looks for an INI section header in an inventory of blank lines', () => {
+    timed('inventory.ini', `${'\n'.repeat(30_000)}x`);
+  });
+
+  it('looks for a YAML inventory below `all:` and many blank lines', () => {
+    timed('x.yaml', `all:${'\n'.repeat(1_500)}`);
+  });
+
+  it('looks for CloudFormation and Kubernetes keys in a file of blank lines', () => {
+    timed('x.yaml', '\n'.repeat(30_000));
+  });
+
+  it('looks for a Kubernetes kind after an apiVersion and many blank lines', () => {
+    timed('x.yaml', `apiVersion: v1${'\n'.repeat(30_000)}`);
+  });
+
+  it('splits a long run of capitals in a CloudFormation type', () => {
+    const start = performance.now();
+    expect(normalizeResourceType(`AWS::${'A'.repeat(30_000)}`)).toBe(`aws_${'a'.repeat(30_000)}`);
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(normalizeResourceType('AWS::RDS::DBInstance')).toBe(
+      'aws_rds_dbinstance aws_rds_db_instance',
+    );
   });
 });

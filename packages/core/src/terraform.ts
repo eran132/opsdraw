@@ -141,7 +141,8 @@ export function normalizeResourceType(type: string): string {
   const snake = parts
     .map((p) =>
       p
-        .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+        // A lookahead, not `([A-Z]+)([A-Z][a-z])`, which rescans a run of capitals from each one.
+        .replace(/([A-Z])(?=[A-Z][a-z])/g, '$1_')
         .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
         .toLowerCase(),
     )
