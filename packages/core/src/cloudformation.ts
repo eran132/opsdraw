@@ -113,7 +113,12 @@ export function parseCloudFormation(
 
   const diagram = emptyDiagram();
   const ids = new Map<string, string>();
-  for (const r of kept) ids.set(r.key, makeId(r.id, ids.values()));
+  const taken = new Set<string>();
+  for (const r of kept) {
+    const id = makeId(r.id, taken);
+    ids.set(r.key, id);
+    taken.add(id);
+  }
 
   for (const r of kept) {
     const node: ArchNode = {
