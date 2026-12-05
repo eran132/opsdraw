@@ -1,4 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync, existsSync } from 'node:fs';
+import {
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+  mkdirSync,
+  existsSync,
+  readdirSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -40,6 +48,29 @@ describe('create / read', () => {
       'architecture-beta\n  service a[A]\n  nonsense here\n',
     );
     await expect(tools.readDiagram(ctx, { path: 'bad.mmd' })).rejects.toThrow(/line 3/);
+  });
+});
+
+describe('file reading and writing', () => {
+  it('reports missing files, directories and oversized files', async () => {
+    await expect(tools.readDiagram(ctx, { path: 'missing.mmd' })).rejects.toThrow(
+      'Diagram "missing.mmd" not found',
+    );
+    mkdirSync(path.join(root, 'folder.mmd'));
+    await expect(tools.readDiagram(ctx, { path: 'folder.mmd' })).rejects.toThrow(
+      'Diagram "folder.mmd" is not a file',
+    );
+    writeFileSync(path.join(root, 'big.mmd'), Buffer.alloc(5 * 1024 * 1024 + 1, 0x20));
+    await expect(tools.readDiagram(ctx, { path: 'big.mmd' })).rejects.toThrow(
+      'Diagram "big.mmd" is larger than 5 MB',
+    );
+  });
+
+  it('overwrites through a temp file and leaves no temp files behind', async () => {
+    await tools.createDiagram(ctx, { path: 'w.mmd', title: 'First' });
+    await tools.createDiagram(ctx, { path: 'w.mmd', title: 'Second', overwrite: true });
+    expect(fileText('w.mmd')).toContain('Second');
+    expect(readdirSync(root)).toEqual(['w.mmd']);
   });
 });
 
@@ -482,7 +513,8 @@ describe('path safety', () => {
   it('rejects paths escaping the root', async () => {
     await expect(tools.createDiagram(ctx, { path: '../evil.mmd' })).rejects.toThrow(/outside/);
     await expect(tools.createDiagram(ctx, { path: 'a/../../evil.mmd' })).rejects.toThrow(/outside/);
-    const elsewhere = path.join(os.tmpdir(), 'opsdraw-elsewhere.mmd');
+    // A sibling of the (unique) root: outside it, and not a predictable name in the temp dir.
+    const elsewhere = path.join(path.dirname(root), `${path.basename(root)}-elsewhere.mmd`);
     await expect(tools.createDiagram(ctx, { path: elsewhere })).rejects.toThrow(/outside/);
     await expect(tools.readDiagram(ctx, { path: '../../etc/passwd.mmd' })).rejects.toThrow(
       /outside/,

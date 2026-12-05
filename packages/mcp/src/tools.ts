@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { promises as fs, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -138,15 +139,25 @@ const display = (ctx: ToolContext, abs: string) =>
 // File helpers
 
 async function readText(abs: string, label: string): Promise<string> {
-  let stat;
+  // Checks and read go through one handle, so the file can't be swapped in between.
+  let handle;
   try {
-    stat = await fs.stat(abs);
-  } catch {
+    handle = await fs.open(abs, 'r');
+  } catch (e) {
+    // Windows refuses to open a directory (EISDIR); POSIX opens it and fstat says so below.
+    if ((e as NodeJS.ErrnoException).code === 'EISDIR') {
+      throw new ToolError(`${label} is not a file`);
+    }
     throw new ToolError(`${label} not found`);
   }
-  if (!stat.isFile()) throw new ToolError(`${label} is not a file`);
-  if (stat.size > MAX_FILE_BYTES) throw new ToolError(`${label} is larger than 5 MB`);
-  return fs.readFile(abs, 'utf8');
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile()) throw new ToolError(`${label} is not a file`);
+    if (stat.size > MAX_FILE_BYTES) throw new ToolError(`${label} is larger than 5 MB`);
+    return await handle.readFile('utf8');
+  } finally {
+    await handle.close();
+  }
 }
 
 const formatErrors = (errors: ParseError[]) =>
@@ -168,8 +179,9 @@ async function loadDiagram(
 /** Writes via a temp file + rename so watchers (the opsdraw app) never see half a file. */
 async function writeText(abs: string, text: string): Promise<void> {
   await fs.mkdir(path.dirname(abs), { recursive: true });
-  const tmp = `${abs}.${process.pid}.${Date.now()}.tmp`;
-  await fs.writeFile(tmp, text, 'utf8');
+  // Unguessable name, created exclusively ('wx'): never follows or reuses a planted file.
+  const tmp = `${abs}.${randomBytes(8).toString('hex')}.tmp`;
+  await fs.writeFile(tmp, text, { encoding: 'utf8', flag: 'wx' });
   try {
     await fs.rename(tmp, abs);
   } catch {

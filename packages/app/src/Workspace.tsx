@@ -221,10 +221,10 @@ const paneOf = (id: SizeId): PaneId => (id === 'editorHeight' ? 'editor' : id);
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
 
 /** "Ctrl+Shift+F" -> "Control+Shift+F" (or Meta on macOS) for aria-keyshortcuts. */
-const keyshortcuts = (keys: string) =>
+export const keyshortcuts = (keys: string) =>
   keys
     .replace('Ctrl+', /Mac|iPhone|iPad/.test(navigator.platform || '') ? 'Meta+' : 'Control+')
-    .replace('\\', 'Backslash')
+    .replace(/\\/g, 'Backslash')
     .replace(/\+\.$/, '+Period');
 
 function focusStage() {
