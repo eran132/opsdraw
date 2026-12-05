@@ -83,10 +83,13 @@ const IMPORTERS: Record<IacKind, (files: IacFile[], options?: IacImportOptions) 
 
 const COMPOSE_NAME = /(^|[/\\])(docker-)?compose(\.[\w-]+)*\.ya?ml$/i;
 const NOMAD_NAME = /\.nomad(\.hcl)?$/i;
-const NOMAD_JOB = /(^|\n)\s*job\s+"[^"]+"\s*\{/;
+// Content checks use `(^|\n)[^\S\n]*`, not `(^|\n)\s*`: it finds the same keys, but a run of blank
+// lines isn't rescanned from each of its newlines.
+const NOMAD_JOB = /(^|\n)[^\S\n]*job\s+"[^"]+"\s*\{/;
 const INVENTORY_NAME =
   /(^|[/\\])(hosts|inventory)(\.(ini|ya?ml))?$|(^|[/\\])inventor(y|ies)[/\\][^/\\]+$/i;
-const YAML_INVENTORY = /(^|\n)all\s*:\s*(\r?\n)+\s+(hosts|children|vars)\s*:/;
+// Was `all\s*:\s*(\r?\n)+\s+`: the same match, but now there's one way to split the blank lines.
+const YAML_INVENTORY = /(^|\n)all\s*:[^\S\n]*\n\s+(hosts|children|vars)\s*:/;
 
 /** Guesses the format of one file from its name and content. */
 export function detectIac(path: string, content: string): IacKind | null {
@@ -96,7 +99,8 @@ export function detectIac(path: string, content: string): IacKind | null {
   if (/\.hcl$/i.test(path) && NOMAD_JOB.test(content) && /\b(group|task)\s+"/.test(content))
     return 'nomad';
   if (INVENTORY_NAME.test(path) || /\.ini$/i.test(path)) {
-    if (/^\s*\[[^\]\n]+\]\s*$/m.test(content) || /(^|\n)all\s*:/.test(content)) return 'ansible';
+    if (/^[^\S\n]*\[[^\]\n]+\][^\S\n]*$/m.test(content) || /(^|\n)all\s*:/.test(content))
+      return 'ansible';
   }
   // `terraform show -json` / `tofu show -json` output and raw state files.
   if (/\.(json|tfstate)$/i.test(path) || /(^|[/\\])terraform\.tfstate(\.backup)?$/i.test(path)) {
@@ -109,14 +113,14 @@ export function detectIac(path: string, content: string): IacKind | null {
   if (YAML_INVENTORY.test(content)) return 'ansible';
   if (/AWSTemplateFormatVersion/.test(content)) return 'cloudformation';
   if (
-    /(^|[\n{,])\s*["']?Resources["']?\s*:/.test(content) &&
+    /(^|[\n{,])[^\S\n]*["']?Resources["']?\s*:/.test(content) &&
     /["']?Type["']?\s*:\s*["']?AWS::/.test(content)
   ) {
     return 'cloudformation';
   }
   if (
-    /(^|\n)\s*["']?apiVersion["']?\s*:/.test(content) &&
-    /(^|\n)\s*["']?kind["']?\s*:/.test(content)
+    /(^|\n)[^\S\n]*["']?apiVersion["']?\s*:/.test(content) &&
+    /(^|\n)[^\S\n]*["']?kind["']?\s*:/.test(content)
   ) {
     return 'kubernetes';
   }

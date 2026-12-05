@@ -301,7 +301,7 @@ const lxdLike = (p: 'lxd' | 'incus') => `
       type = "nic"
       properties = {
         nictype = "bridged"
-        parent  = "\${${p}_network.app.name}"
+        parent  = "${'$'}{${p}_network.app.name}"
       }
     }
     device {

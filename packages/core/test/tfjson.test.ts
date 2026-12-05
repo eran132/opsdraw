@@ -217,3 +217,30 @@ describe('Mermaid accepts Terraform JSON diagrams', () => {
       await expectMermaidAccepts(load(name, options));
     });
 });
+
+describe('parseTerraformJson: stays linear on hostile input', () => {
+  const state = (resource: Record<string, unknown>) => ({
+    path: 'terraform.tfstate',
+    content: JSON.stringify({
+      version: 4,
+      terraform_version: '1.6.0',
+      resources: [{ mode: 'managed', type: 'aws_s3_bucket', name: 'b', ...resource }],
+    }),
+  });
+
+  it('strips indexes from a dependency made of unclosed brackets', () => {
+    const dependency = `[${'[\\'.repeat(30_000)}`;
+    const start = performance.now();
+    const d = parseTerraformJson([state({ instances: [{ dependencies: [dependency] }] })]);
+    expect(d.nodes.length).toBeGreaterThan(0);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it('reads a module address with a run of unclosed indexes', () => {
+    const module = `module.A[${'[\\'.repeat(30_000)}`;
+    const start = performance.now();
+    const d = parseTerraformJson([state({ module, instances: [{}] })]);
+    expect(d.nodes.length).toBeGreaterThan(0);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});

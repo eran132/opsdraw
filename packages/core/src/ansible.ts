@@ -70,7 +70,8 @@ function addHost(inv: Inventory, group: string, host: string, address?: string) 
 
 /** Expands Ansible host ranges: `web[01:03].x`, `db-[a:c]`, `n[0:10:2]`. */
 export function expandHostPattern(pattern: string, limit = MAX_RANGE_HOSTS): string[] {
-  const m = /\[([^\]:]+):([^\]:]+)(?::(\d+))?\]/.exec(pattern);
+  // Neither bound may contain `[`, so a run of `[` can't make every one of them rescan the rest.
+  const m = /\[([^[\]:]+):([^[\]:]+)(?::(\d+))?\]/.exec(pattern);
   if (!m) return [pattern];
   const [whole, startText, endText, stepText] = m;
   const head = pattern.slice(0, m.index);
@@ -104,7 +105,8 @@ export function expandHostPattern(pattern: string, limit = MAX_RANGE_HOSTS): str
 /** Splits `key=value key2="quoted value"` host variables. */
 function parseHostVars(text: string): Record<string, string> {
   const vars: Record<string, string> = {};
-  const re = /([\w.-]+)=("(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g;
+  // Keys start only at a word start, so a long word with no `=` is read once, not once per char.
+  const re = /(?<![\w.-])([\w.-]+)=("(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g;
   for (const m of text.matchAll(re)) {
     let v = m[2]!;
     if (/^["'].*["']$/.test(v)) v = v.slice(1, -1);
@@ -128,7 +130,9 @@ function readIni(content: string, inv: Inventory) {
       continue;
     }
     if (mode === 'vars') continue;
-    const text = line.replace(/\s[#;].*$/, '');
+    // Not `replace(/\s[#;].*$/, '')`: that rescans to the end from every ` #` in the line.
+    const comment = line.search(/\s[#;]/);
+    const text = comment < 0 ? line : line.slice(0, comment);
     const first = text.split(/\s+/)[0]!;
     if (mode === 'children') {
       addChild(inv, group, first);

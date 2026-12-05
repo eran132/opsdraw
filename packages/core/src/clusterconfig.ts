@@ -41,9 +41,11 @@ interface ClusterSpec {
   endpoints: string[];
 }
 
-const K0SCTL_RE = /(^|\n)\s*["']?apiVersion["']?\s*:\s*["']?k0sctl\.k0sproject\.io\//;
+// `(^|\n)[^\S\n]*` finds the same keys as `(^|\n)\s*`, but a run of blank lines isn't rescanned
+// from each of its newlines. Likewise `(^\s+|\n[^\S\n]*\s)` for `(^|\n)\s+`.
+const K0SCTL_RE = /(^|\n)[^\S\n]*["']?apiVersion["']?\s*:\s*["']?k0sctl\.k0sproject\.io\//;
 const TALOS_MACHINE_RE = /(^|\n)["']?machine["']?\s*:/;
-const TALOS_TYPE_RE = /(^|\n)\s+["']?type["']?\s*:\s*["']?(controlplane|worker|init)\b/;
+const TALOS_TYPE_RE = /(^\s+|\n[^\S\n]*\s)["']?type["']?\s*:\s*["']?(controlplane|worker|init)\b/;
 const RKE2_KEYS_RE =
   /(^|\n)["']?(cluster-init|tls-san|node-name|node-label|node-taint|node-ip|write-kubeconfig-mode|agent-token|etcd-snapshot-schedule-cron|disable-cloud-controller)["']?\s*:/;
 const RKE2_SERVER_RE = /(^|\n)["']?server["']?\s*:\s*["']?https?:\/\/[^\s"']+:(6443|9345)\b/;

@@ -470,3 +470,19 @@ describe('cluster config import', () => {
     await expectMermaidAccepts(d);
   });
 });
+
+describe('cluster config detection: stays linear on hostile input', () => {
+  it('looks for a k0sctl apiVersion in a file of blank lines', () => {
+    const content = '\n'.repeat(30_000);
+    const start = performance.now();
+    expect(detectClusterConfig('x.yaml', content)).toBeNull();
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it('looks for a Talos machine type in a file of blank lines', () => {
+    const content = `machine:${'\n'.repeat(30_000)}`;
+    const start = performance.now();
+    expect(detectClusterConfig('x.yaml', content)).toBeNull();
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
