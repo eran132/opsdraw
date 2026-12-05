@@ -43,3 +43,25 @@ jobs:
         with:
           name: playwright-report-${{ matrix.os }}
           path: packages/app/playwright-report
+
+  # The desktop app has macOS-only code (opening files from Finder) that the release workflow is
+  # the only other thing to compile. Type-check it here so a macOS build error fails the pull
+  # request instead of the release.
+  desktop-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: packages/desktop/src-tauri -> target
+      # generate_context! embeds the web app at compile time; a placeholder is enough to check.
+      - name: Placeholder web app
+        run: mkdir -p packages/app/dist && echo '<!doctype html>' > packages/app/dist/index.html
+      - name: cargo check (Apple silicon and Intel)
+        working-directory: packages/desktop/src-tauri
+        run: |
+          cargo check --locked --all-targets --target aarch64-apple-darwin
+          cargo check --locked --all-targets --target x86_64-apple-darwin
