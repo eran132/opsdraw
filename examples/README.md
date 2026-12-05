@@ -11,6 +11,10 @@ Each one has an SVG export with a legend in [`docs/media`](../docs/media).
 | [`terraform-import.mmd`](terraform-import.mmd) | A VPC, subnet, instance and database from Terraform next to a Kubernetes Deployment and Service, exactly as the importer draws them: the edge it derives from the Service's selector carries no label, and both Kubernetes objects keep their name, `api`. | Generated: `opsdraw import packages/cli/test/fixtures/infra --recursive -o examples/terraform-import.mmd --title "Imported from Terraform and Kubernetes"`. The same command with `--check` exits 0, so CI can catch drift; that is also why the file is left exactly as generated.                              |
 | [`proxmox-homelab.mmd`](proxmox-homelab.mmd)   | An on-prem homelab: a firewall/router in front of a three-node Proxmox cluster whose hosts run a reverse proxy, DNS, home automation, a media server, a NAS with a ZFS pool and a backup server.                                                           | Written by hand, laid out, nudged and validated the same way as the AWS example.                                                                                                                                                                                                                                 |
 
+[`imported/`](imported) has six more, generated from public sample projects (Docker's voting
+app, Google's Online Boutique, the terraform-aws-modules EKS module and AWS CloudFormation
+samples), with their sources and licenses.
+
 ## Opening them
 
 - In the app: `npm run dev`, then **File › Open…** and pick a file from this folder. The hosted

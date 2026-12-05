@@ -1,0 +1,69 @@
+---
+title: Online Boutique microservices (Kubernetes)
+---
+architecture-beta
+
+  service deployment_adservice(lucide:container)[adservice]
+  service service_adservice(lucide:split)[adservice]
+  service deployment_shippingservice(lucide:container)[shippingservice]
+  service service_shippingservice(lucide:split)[shippingservice]
+  service deployment_checkoutservice(lucide:container)[checkoutservice]
+  service service_checkoutservice(lucide:split)[checkoutservice]
+  service deployment_currencyservice(lucide:container)[currencyservice]
+  service service_currencyservice(lucide:split)[currencyservice]
+  service deployment_emailservice(lucide:container)[emailservice]
+  service service_emailservice(lucide:split)[emailservice]
+  service deployment_productcatalogservice(lucide:container)[productcatalogservice]
+  service service_productcatalogservice(lucide:split)[productcatalogservice]
+  service deployment_frontend(lucide:container)[frontend]
+  service service_frontend(lucide:split)[frontend]
+  service frontend-external(lucide:split)[frontend-external]
+  service deployment_recommendationservice(lucide:container)[recommendationservice]
+  service service_recommendationservice(lucide:split)[recommendationservice]
+  service loadgenerator(lucide:container)[loadgenerator]
+  service deployment_cartservice(lucide:container)[cartservice]
+  service service_cartservice(lucide:split)[cartservice]
+  service deployment_redis-cart(lucide:zap)[redis-cart]
+  service service_redis-cart(lucide:split)[redis-cart]
+  service deployment_paymentservice(lucide:container)[paymentservice]
+  service service_paymentservice(lucide:split)[paymentservice]
+
+  service_adservice:R --> L:deployment_adservice
+  service_shippingservice:R --> L:deployment_shippingservice
+  service_checkoutservice:R --> L:deployment_checkoutservice
+  service_currencyservice:R --> L:deployment_currencyservice
+  service_emailservice:R --> L:deployment_emailservice
+  service_productcatalogservice:R --> L:deployment_productcatalogservice
+  service_frontend:R --> B:deployment_frontend
+  frontend-external:R --> L:deployment_frontend
+  service_recommendationservice:R --> L:deployment_recommendationservice
+  service_cartservice:R --> L:deployment_cartservice
+  service_redis-cart:R --> L:deployment_redis-cart
+  service_paymentservice:R --> L:deployment_paymentservice
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos deployment_adservice 180 12
+  %% @pos service_adservice 12 12
+  %% @pos deployment_shippingservice 180 692
+  %% @pos service_shippingservice 12 692
+  %% @pos deployment_checkoutservice 180 1236
+  %% @pos service_checkoutservice 12 1236
+  %% @pos deployment_currencyservice 180 1372
+  %% @pos service_currencyservice 12 1372
+  %% @pos deployment_emailservice 180 1100
+  %% @pos service_emailservice 12 1100
+  %% @pos deployment_productcatalogservice 180 284
+  %% @pos service_productcatalogservice 12 284
+  %% @pos deployment_frontend 180 1508
+  %% @pos service_frontend 12 1644
+  %% @pos frontend-external 12 1508
+  %% @pos deployment_recommendationservice 180 828
+  %% @pos service_recommendationservice 12 828
+  %% @pos loadgenerator 12 556
+  %% @pos deployment_cartservice 180 420
+  %% @pos service_cartservice 12 420
+  %% @pos deployment_redis-cart 180 148
+  %% @pos service_redis-cart 12 148
+  %% @pos deployment_paymentservice 180 964
+  %% @pos service_paymentservice 12 964
+  %% @route service_frontend deployment_frontend 228,1688

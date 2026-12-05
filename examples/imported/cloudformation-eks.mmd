@@ -1,0 +1,45 @@
+---
+title: EKS cluster (CloudFormation)
+---
+architecture-beta
+
+  group vpc(lucide:network)[VPC]
+  group public_subnet1(lucide:network)[PublicSubnet1] in vpc
+  group public_subnet2(lucide:network)[PublicSubnet2] in vpc
+  group public_subnet3(lucide:network)[PublicSubnet3] in vpc
+  group private_subnet1(lucide:network)[PrivateSubnet1] in vpc
+  group private_subnet2(lucide:network)[PrivateSubnet2] in vpc
+  group private_subnet3(lucide:network)[PrivateSubnet3] in vpc
+
+  service internet_gateway(internet)[InternetGateway]
+  service nat_gateway1(lucide:router)[NATGateway1] in public_subnet1
+  service nat_gateway2(lucide:router)[NATGateway2] in public_subnet2
+  service nat_gateway3(lucide:router)[NATGateway3] in public_subnet3
+  service control_plane(lucide:boxes)[ControlPlane] in public_subnet1
+  service control_plane_security_group(lucide:shield)[ControlPlaneSecurityGroup] in vpc
+  service launch_template(lucide:box)[LaunchTemplate]
+  service managed_node_group(lucide:boxes)[ManagedNodeGroup] in private_subnet1
+
+  control_plane:T --> B:control_plane_security_group
+  launch_template:R --> L:control_plane_security_group
+  managed_node_group:R --> L:control_plane
+  managed_node_group:L --> B:launch_template
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos vpc 185 12 530 975
+  %% @pos internet_gateway 12 1007
+  %% @pos public_subnet1 241 361 144 260
+  %% @pos public_subnet2 48 40 144 152
+  %% @pos public_subnet3 48 799 144 152
+  %% @pos nat_gateway1 24 40
+  %% @pos nat_gateway2 24 40
+  %% @pos nat_gateway3 24 40
+  %% @pos private_subnet1 57 469 154 162
+  %% @pos private_subnet2 24 212 192 128
+  %% @pos private_subnet3 24 651 192 128
+  %% @pos control_plane 24 148
+  %% @pos control_plane_security_group 410 306
+  %% @pos launch_template 12 318
+  %% @pos managed_node_group 34 40
+  %% @route control_plane control_plane_security_group 498,511 643,511
+  %% @route managed_node_group launch_template 266,565 266,619 411,619 411,643 730,643 730,997 60,997

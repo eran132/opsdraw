@@ -1,0 +1,21 @@
+---
+title: React, Express and MongoDB (Compose)
+---
+architecture-beta
+
+  group react-express(lucide:network)[react-express]
+  group express-mongo(lucide:network)[express-mongo]
+
+  service frontend(lucide:container)[frontend] in react-express
+  service backend(lucide:container)[backend] in express-mongo
+  service mongo(database)[mongo] in express-mongo
+
+  frontend:R --> L:backend
+  backend:R --> L:mongo
+
+  %% @layout opsdraw canvas positions (Mermaid ignores these lines)
+  %% @pos react-express 12 12 144 152
+  %% @pos express-mongo 238 12 260 152
+  %% @pos frontend 24 40
+  %% @pos backend 24 40
+  %% @pos mongo 140 40
