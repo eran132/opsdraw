@@ -1,6 +1,6 @@
 {
   "name": "opsdraw",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Architecture diagrams as code: the OpsDraw MCP server plus a skill that teaches how to build, lay out and validate Mermaid architecture diagrams and import infrastructure code.",
   "author": { "name": "Eran Markus", "url": "https://github.com/eran132" },
   "homepage": "https://github.com/eran132/opsdraw/tree/main/packages/mcp#readme",
