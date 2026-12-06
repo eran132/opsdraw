@@ -4023,8 +4023,8 @@ test.describe('find in diagram', () => {
     const panel = page.locator('.cm-search');
     await expect(panel).toBeVisible();
     // Selecting on the canvas re-renders the editor with new selection lines.
-    await page.locator('.react-flow__node').first().click();
-    await expect(page.locator('.react-flow__node.selected')).toHaveCount(1);
+    await page.locator('.react-flow__node[data-id="web"]').click();
+    await expect(page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'web');
     await expect(panel).toBeVisible();
     // A theme change reconfigures the editor.
     await page.getByRole('button', { name: 'Theme' }).click();
