@@ -14,7 +14,7 @@
   "dependencies": {
     "@codemirror/lint": "^6.9.8",
     "@codemirror/view": "^6.44.2",
-    "@iconify-json/lucide": "^1.2.163",
+    "@iconify-json/lucide": "^1.2.164",
     "@opsdraw/core": "0.1.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
