@@ -1,6 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 
+/** The sample's first auto layout runs on page load; with several workers busy it can take > 5 s. */
+const SAMPLE_LAID_OUT = { timeout: 20_000 };
+
 const SIMPLE = `architecture-beta
   group vpc(cloud)[VPC]
   service web(server)[Web] in vpc
@@ -131,7 +134,7 @@ test.describe('smoke', () => {
     await expect(canvasNode(page, 'Load balancer')).toBeVisible();
     await expect(page.locator('.react-flow__edge')).toHaveCount(6);
     // The sample gets an automatic layout on start, written back as @pos lines.
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     expect(errors).toEqual([]);
   });
 });
@@ -309,7 +312,7 @@ test.describe('export', () => {
 
   test('SVG and PNG exports match the canvas and reopen as the same diagram', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     const original = await page.evaluate(() =>
       [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n'),
     );
@@ -367,7 +370,7 @@ test.describe('export', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     const original = await page.evaluate(() =>
       [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n'),
     );
@@ -696,7 +699,7 @@ test.describe('arranging nodes', () => {
 test.describe('GitHub compatibility', () => {
   test('warns about pack icons and swaps in built-ins where it can', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     await page.getByRole('tab', { name: 'Mermaid preview' }).click();
     const hint = page.getByTestId('github-icons-hint');
     await expect(hint).toContainText('GitHub and GitLab draw only the built-in icons');
@@ -891,7 +894,7 @@ test.describe('large diagrams', () => {
     }
 
     await page.goto('/');
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     await setEditorText(page, lines.join('\n') + '\n');
     await expect.poll(() => editorDoc(page)).toContain('service s499(server)[Service 499] in g24');
     await expect(page.locator('.react-flow__node').first()).toBeVisible();
@@ -952,27 +955,34 @@ test.describe('auto layout of a large diagram', () => {
    * Holds the next message to the layout worker until `release`, so the checks below run while
    * the layout is certainly still busy, however fast or loaded the machine is.
    */
+  /**
+   * Holds every message posted to a worker until `release`. All of them are queued, not just the
+   * last: the Problems lint worker also posts while the layout is held, and dropping the layout
+   * request would leave the layout busy forever.
+   */
   async function holdLayout(page: Page) {
     await page.evaluate(() => {
-      const w = window as unknown as { __hold?: boolean; __release?: () => void };
+      const w = window as unknown as { __hold?: boolean; __held?: (() => void)[] };
       const post = Worker.prototype.postMessage;
       w.__hold = true;
+      w.__held = [];
       Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
-        if (!w.__hold) return post.apply(this, args as Parameters<Worker['postMessage']>);
-        w.__release = () => post.apply(this, args as Parameters<Worker['postMessage']>);
+        const send = () => post.apply(this, args as Parameters<Worker['postMessage']>);
+        if (w.__hold) w.__held!.push(send);
+        else send();
       } as Worker['postMessage'];
     });
   }
   const release = (page: Page) =>
     page.evaluate(() => {
-      const w = window as unknown as { __hold?: boolean; __release?: () => void };
+      const w = window as unknown as { __hold?: boolean; __held?: (() => void)[] };
       w.__hold = false;
-      w.__release?.();
+      for (const send of w.__held?.splice(0) ?? []) send();
     });
 
   async function openZones(page: Page) {
     await page.goto('/');
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     await setEditorText(page, zonesText(20, 25));
     await expect.poll(() => editorDoc(page)).toContain('service s499(server)[Service 499] in g19');
     await expect(page.locator('.react-flow__node').first()).toBeVisible();
@@ -1459,7 +1469,7 @@ test.describe('app bar, command palette and theme', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     await page.locator('.statusbar').click();
     await page.keyboard.press('ControlOrMeta+K');
     const dialog = page.getByRole('dialog', { name: 'Command palette' });
@@ -1934,7 +1944,7 @@ test.describe('resizable panels', () => {
 test.describe('drafts', () => {
   test('unsaved work survives a reload and can be recovered', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     await setEditorText(page, SIMPLE);
     await expect(page.locator('.react-flow__node')).toHaveCount(3);
     // The draft is written shortly after typing stops, and the status bar says so.
@@ -1973,7 +1983,7 @@ test.describe('drafts', () => {
     // Nothing left to offer next time: by the time the sample has been laid out (longer than
     // reading the store takes) no banner has appeared.
     await page.reload();
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     await expect(page.locator('.banner')).toHaveCount(0);
   });
 
@@ -2756,7 +2766,7 @@ test.describe('importing over unsaved changes', () => {
 
   test('with no unsaved changes it imports straight away', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     const chooser = page.waitForEvent('filechooser');
     await menuAction(page, 'File', /Import infrastructure/);
     await (await chooser).setFiles(TERRAFORM);
@@ -3003,7 +3013,7 @@ test.describe('fitting large diagrams', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     await openText(page, 'spread.mmd', SPREAD);
     await expect(page.locator('.react-flow__node')).toHaveCount(4);
     await expect.poll(() => canvasZoom(page)).toBeCloseTo(0.75, 2);
@@ -3029,7 +3039,7 @@ test.describe('fitting large diagrams', () => {
 
   test('a diagram that fits is fitted as before', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     await openText(page, 'simple.mmd', SIMPLE);
     await expect(page.locator('.react-flow__node')).toHaveCount(3);
     await expect.poll(() => canvasZoom(page)).toBeGreaterThan(0.75);
@@ -3897,7 +3907,7 @@ test.describe('find in diagram', () => {
 
   async function openFind(page: Page) {
     await page.goto('/');
-    await expect(page.locator('.cm-content')).toContainText('%% @pos api');
+    await expect(page.locator('.cm-content')).toContainText('%% @pos api', SAMPLE_LAID_OUT);
     const chooser = page.waitForEvent('filechooser');
     await menuAction(page, 'File', 'Open…');
     await (
@@ -4002,6 +4012,19 @@ test.describe('find in diagram', () => {
     await page.keyboard.press('ControlOrMeta+F');
     await expect(page.locator('.cm-search')).toBeVisible();
     await expect(findBox(page)).toHaveCount(0);
+  });
+
+  test("the code editor's search stays open when the editor is reconfigured", async ({ page }) => {
+    await openFind(page);
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+F');
+    const panel = page.locator('.cm-search');
+    await expect(panel).toBeVisible();
+    // A theme change reconfigures the editor, as any re-render used to (a new basicSetup object).
+    await page.getByRole('button', { name: 'Theme' }).click();
+    await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(panel).toBeVisible();
   });
 
   test('View › Find… opens the box too', async ({ page }) => {

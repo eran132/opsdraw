@@ -2,12 +2,16 @@ import { useEffect, useMemo, useRef } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { EditorView } from '@codemirror/view';
 import { lintGutter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
+import { search } from '@codemirror/search';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useTheme } from './theme';
 import { ProblemsAnnouncer, ProblemsPanel } from './ProblemsPanel';
 import { fixEdit, type Problem } from './problems';
 import { NO_LINES, selectionSync, showSelectionLines, type SyncLines } from './editorSync';
+
+/** Stable, so a re-render doesn't reconfigure the editor (a new object each time would). */
+const BASIC_SETUP = { foldGutter: false };
 
 interface Props {
   text: string;
@@ -133,6 +137,9 @@ export function Editor({
   // the scroller around it holds focusable content (scrollable-region-focusable, D39).
   const extensions = useMemo(
     () => [
+      // Part of the base config, not appended by Ctrl+F: a reconfigure (theme, file name) would
+      // otherwise drop an appended search state and close the open search panel.
+      search(),
       theme,
       EditorView.lineWrapping,
       lintGutter(),
@@ -160,7 +167,7 @@ export function Editor({
           height="100%"
           theme={dark ? 'dark' : 'light'}
           extensions={extensions}
-          basicSetup={{ foldGutter: false }}
+          basicSetup={BASIC_SETUP}
           onCreateEditor={(v) => {
             view.current = v;
             if (viewRef) viewRef.current = v;
