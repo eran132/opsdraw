@@ -54,7 +54,7 @@ import {
   type SourceTarget,
 } from './edits';
 import { useIconTitle } from './Palette';
-import { edgeName, nodeName, selectionMessage } from './a11y';
+import { edgeName, nodeName, selectionMessage, type Translate } from './a11y';
 import { connectSourceBlock } from './connect';
 import {
   ALT_ARROWS,
@@ -303,6 +303,8 @@ export function Canvas({
   if ((window as { opsdrawCrashCanvas?: boolean }).opsdrawCrashCanvas)
     throw new Error('Canvas crash requested for testing');
   const { t } = useTranslation();
+  // The accessible names take a plain function: i18next's overloaded `t` doesn't fit that type.
+  const translate = useCallback<Translate>((key, options) => t(key, options ?? {}), [t]);
   const rf = useReactFlow<ArchFlowNode>();
   const store = useStoreApi<ArchFlowNode>();
   const theme = useTheme().resolved;
@@ -315,12 +317,12 @@ export function Canvas({
   const iconTitle = useIconTitle();
   const names = useMemo(
     (): ItemNames => ({
-      node: (id) => nodeName(diagram, id, t, iconTitle),
-      edge: (index) => edgeName(diagram, index, t),
+      node: (id) => nodeName(diagram, id, translate, iconTitle),
+      edge: (index) => edgeName(diagram, index, translate),
       roleNode: t('keyboard.roleNode'),
       roleEdge: t('keyboard.roleEdge'),
     }),
-    [diagram, iconTitle, t],
+    [diagram, iconTitle, t, translate],
   );
   const [nodes, setNodes] = useState<ArchFlowNode[]>(() =>
     toFlowNodes(diagram, new Set(selectedNodeIds(selection)), names),
@@ -1708,8 +1710,8 @@ export function Canvas({
   useEffect(() => {
     if (sameSelection(announced.current, selection)) return;
     announced.current = selection;
-    setAnnouncement(selectionMessage(diagramRef.current, selection, t));
-  }, [selection, t]);
+    setAnnouncement(selectionMessage(diagramRef.current, selection, translate));
+  }, [selection, translate]);
 
   // React Flow's own descriptions of what the keys do, in the user's language.
   const ariaLabelConfig = useMemo(
