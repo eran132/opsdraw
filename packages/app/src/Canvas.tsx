@@ -6,15 +6,13 @@ import {
   MarkerType,
   MiniMap,
   ReactFlow,
-  applyEdgeChanges,
-  applyNodeChanges,
+  EdgeChangeset,
   getViewportForBounds,
   useReactFlow,
-  useStoreApi,
+  useReactFlowStoreApi,
   type Connection,
   type Edge,
-  type EdgeChange,
-  type NodeChange,
+  type NodeChangeset,
   type OnSelectionChangeParams,
 } from '@xyflow/react';
 import { useTranslation } from 'react-i18next';
@@ -119,7 +117,7 @@ export const GROUP_DEFAULT = { w: 320, h: 220 };
 
 /** Fitting the view never zooms out further than this; a bigger diagram shows its top left. */
 export const MIN_FIT_ZOOM = 0.75;
-const FIT_PADDING = 0.15;
+const FIT_PADDING = '6.5%';
 /** Space left between the canvas edge and a group too big to centre. */
 const FIT_MARGIN = 24;
 
@@ -304,7 +302,7 @@ export function Canvas({
     throw new Error('Canvas crash requested for testing');
   const { t } = useTranslation();
   const rf = useReactFlow<ArchFlowNode>();
-  const store = useStoreApi<ArchFlowNode>();
+  const store = useReactFlowStoreApi<ArchFlowNode>();
   const theme = useTheme().resolved;
   // A view move the user asks for glides, unless the OS asks for reduced motion (D38).
   const viewDuration = useReducedMotion() ? 0 : VIEW_ANIMATION_MS;
@@ -601,14 +599,14 @@ export function Canvas({
   }, [ensureVisibleRef, rectOf, rf, onUserMove]);
 
   const onNodesChange = useCallback(
-    (changes: NodeChange<ArchFlowNode>[]) => setNodes((ns) => applyNodeChanges(changes, ns)),
+    (changes: NodeChangeset<ArchFlowNode>) => setNodes((ns) => changes.applyTo(ns)),
     [],
   );
 
   // Only selection is taken from the canvas; removals go through onDelete into the diagram.
-  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
-    const select = changes.filter((c) => c.type === 'select');
-    if (select.length) setEdges((es) => applyEdgeChanges(select, es));
+  const onEdgesChange = useCallback((changes: EdgeChangeset) => {
+    const select = changes.toArray().filter((c) => c.type === 'select');
+    if (select.length) setEdges((es) => new EdgeChangeset(select).applyTo(es));
   }, []);
 
   /** Deepest group under a point, skipping `exclude` and everything inside it. */
@@ -816,7 +814,7 @@ export function Canvas({
         userMoved.current = true;
         void rf.fitView({
           nodes: ids.map((id) => ({ id })),
-          padding: 0.15,
+          padding: FIT_PADDING,
           duration: viewDuration,
         });
         return true;
@@ -1532,7 +1530,7 @@ export function Canvas({
         } else if (e.key === 'Escape' && !mod && !e.altKey) {
           // First cancel a connection being drawn, then clear the selection. With neither, the
           // key goes on (to leave focus mode).
-          if (store.getState().connection.inProgress) {
+          if (store.connectionStore.getState().connection.inProgress) {
             e.preventDefault();
             cancelConnection();
           } else if (selectionRef.current) {
@@ -1796,7 +1794,9 @@ export function Canvas({
             autoPanOnNodeFocus={false}
             ariaLabelConfig={ariaLabelConfig}
             onlyRenderVisibleElements={diagram.nodes.length > LARGE_DIAGRAM}
-            colorMode={theme}
+            forceColorMode={theme}
+            // Selecting a connection doesn't restack it over the nodes.
+            elevateEdgesOnSelect={false}
             panOnScroll={!wheelZoom}
             zoomOnScroll={wheelZoom}
             zoomOnPinch
