@@ -1,6 +1,13 @@
 import { createContext, memo, useContext } from 'react';
 import type { CSSProperties } from 'react';
-import { Handle, NodeResizer, Position, useStore, type Node, type NodeProps } from '@xyflow/react';
+import {
+  Handle,
+  NodeResizer,
+  Position,
+  useViewportStore,
+  type Node,
+  type NodeProps,
+} from '@xyflow/react';
 import { cssColor, type NodeStyle } from '@opsdraw/core';
 import { useTranslation } from 'react-i18next';
 import { Icon, UiIcon } from './Icon';
@@ -52,7 +59,7 @@ function ProblemBadge({ id }: { id: string }) {
 
 function ProblemBadgeIcon({ text }: { text: string }) {
   // The tooltip is drawn inside the zoomed canvas; it is sized against the zoom to stay readable.
-  const zoom = useStore((s) => s.transform[2]);
+  const zoom = useViewportStore((s) => s.transform[2]);
   return (
     <span
       className="node-problem"
