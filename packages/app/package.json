@@ -22,13 +22,13 @@
     "@tauri-apps/plugin-fs": "^2.8.0",
     "@uiw/react-codemirror": "^4.25.14",
     "@xyflow/react": "^13.0.3",
-    "i18next": "^26.5.3",
+    "i18next": "^27.2.11",
     "idb-keyval": "^6.3.0",
     "jszip": "^3.10.2",
     "mermaid": "^12.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-i18next": "^17.1.0"
+    "react-i18next": "^18.0.3"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
